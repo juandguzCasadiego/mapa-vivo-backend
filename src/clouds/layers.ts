@@ -75,3 +75,24 @@ async function readLayer(satellite: Satellite): Promise<CloudLayer> {
     bounds: satellite.bounds,
   }
 }
+
+let cached: { at: number; layers: Promise<CloudLayer[]> } | null = null
+
+async function readAll(): Promise<CloudLayer[]> {
+  const results = await Promise.allSettled(SATELLITES.map(readLayer))
+  const layers = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+  if (layers.length === 0) throw (results[0] as PromiseRejectedResult).reason
+  return layers
+}
+
+/** Capas disponibles. Si falla un satélite, los demás siguen llegando. */
+export function cloudLayers(): Promise<CloudLayer[]> {
+  if (!cached || Date.now() - cached.at > REFRESH_MS) {
+    const layers = readAll()
+    cached = { at: Date.now(), layers }
+    layers.catch(() => {
+      cached = null
+    })
+  }
+  return cached.layers
+}
