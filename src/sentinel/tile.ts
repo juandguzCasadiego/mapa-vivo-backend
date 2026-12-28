@@ -4,7 +4,7 @@ import sharp from 'sharp'
 import { contains } from '../geo/polygon.js'
 import { RecentFirstQueue } from '../lib/queue.js'
 import { MAX_LAT, MIN_LAT, squareAt, toUtm, zoneOfSquare, type LonLat, type UtmZone } from '../geo/utm.js'
-import { hiddenMask } from './clouds.js'
+import { clearestFirst } from './clouds.js'
 import { openRaster, readWindow, type PixelWindow, type Raster } from './raster.js'
 import { recentScenes, type Scene } from './scenes.js'
 import { sharpenWindow } from './sharpen.js'
@@ -131,89 +131,59 @@ export function projectTile(zone: UtmZone, z: number, x: number, y: number): Flo
 /** Píxeles que se pintan antes de ceder el turno a otras peticiones. */
 const PIXELS_PER_TURN = SIZE * 64
 
-function isMarked({ raster, window }: { raster: Raster; window: PixelWindow }, easting: number, northing: number): boolean {
-  const column = Math.floor((easting - raster.west) / window.resolution) - window.left
-  const row = Math.floor((raster.north - northing) / window.resolution) - window.top
-  if (column < 0 || row < 0 || column >= window.width || row >= window.height) return false
-  return window.data[row * window.width + column] === 1
-}
+type Box = Parameters<typeof readWindow>[1]
 
-/** Bajo este porcentaje no vale la pena descargar el mapa de nubes. */
-const CLEAR_SCENE = 1
-
-/**
- * Pinta los píxeles que faltan. Lo tapado por nubes queda en "covered" por si
- * ninguna otra pasada muestra ese punto despejado.
- */
-async function paint(scene: Scene, points: Float64Array, out: Uint8Array, covered: Uint8Array): Promise<void> {
-  let west = Infinity
-  let south = Infinity
-  let east = -Infinity
-  let north = -Infinity
+/** Rectángulo UTM que contiene los píxeles que aún faltan. */
+function missingBox(points: Float64Array, out: Uint8Array): Box | null {
+  const box = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity }
   for (let i = 0; i < SIZE * SIZE; i++) {
     if (out[i * 4 + 3] !== 0) continue
     const e = points[i * 2]!
     const n = points[i * 2 + 1]!
-    if (e < west) west = e
-    if (e > east) east = e
-    if (n < south) south = n
-    if (n > north) north = n
+    if (e < box.west) box.west = e
+    if (e > box.east) box.east = e
+    if (n < box.south) box.south = n
+    if (n > box.north) box.north = n
   }
-  if (west === Infinity) return
-  const box = { west, south, east, north }
-  const resolution = (points[points.length - 2]! - points[0]!) / SIZE
-  const readMask = async () => {
-    if (scene.cloudCover < CLEAR_SCENE) return null
-    const raster = await openRaster(scene.maskUrl)
-    const window = await readWindow(raster, box, Math.max(20, resolution))
-    return window && { raster, window: hiddenMask(window) }
-  }
-  const [raster, mask] = await Promise.all([
-    openRaster(scene.imageUrl),
-    // Sin mapa de nubes la imagen sigue sirviendo.
-    readMask().catch(() => null),
-  ])
-  const found = await readWindow(raster, box, resolution)
+  return box.west === Infinity ? null : box
+}
+
+const resolutionOf = (points: Float64Array) => (points[points.length - 2]! - points[0]!) / SIZE
+
+/** Pinta los píxeles que faltan con los de la escena. */
+async function paint(scene: Scene, points: Float64Array, out: Uint8Array): Promise<void> {
+  const box = missingBox(points, out)
+  if (!box) return
+  const raster = await openRaster(scene.imageUrl)
+  const found = await readWindow(raster, box, resolutionOf(points))
   if (!found) return
   const source = sharpenWindow(found)
   for (let i = 0; i < SIZE * SIZE; i++) {
     if (i % PIXELS_PER_TURN === 0) await nextTurn()
-    const at = i * 4
-    if (out[at + 3] !== 0) continue
-    const e = points[i * 2]!
-    const n = points[i * 2 + 1]!
-    if (!mask || !isMarked(mask, e, n)) copyPixel(source, raster, e, n, out, at)
-    else if (covered[at + 3] === 0) copyPixel(source, raster, e, n, covered, at)
+    if (out[i * 4 + 3] !== 0) continue
+    copyPixel(source, raster, points[i * 2]!, points[i * 2 + 1]!, out, i * 4)
   }
 }
 
-function countGaps(out: Uint8Array): number {
-  let gaps = 0
-  for (let i = 3; i < out.length; i += 4) if (out[i] === 0) gaps++
-  return gaps
-}
-
-function fillGaps(out: Uint8Array, covered: Uint8Array): void {
-  for (let at = 0; at < out.length; at += 4) {
-    if (out[at + 3] === 0) out.set(covered.subarray(at, at + 4), at)
-  }
+function hasGaps(out: Uint8Array): boolean {
+  for (let i = 3; i < out.length; i += 4) if (out[i] === 0) return true
+  return false
 }
 
 async function render(z: number, x: number, y: number, maxCloudCover: number): Promise<Buffer> {
   const out = new Uint8Array(SIZE * SIZE * 4)
-  const covered = new Uint8Array(SIZE * SIZE * 4)
   const samples = samplesOfTile(z, x, y)
   for (const square of new Set(samples.map(([lon, lat]) => squareAt(lon, lat)))) {
-    if (countGaps(out) === 0) break
+    if (!hasGaps(out)) break
     const points = projectTile(zoneOfSquare(square), z, x, y)
     const scenes = await recentScenes(square, maxCloudCover)
     const useful = scenes.filter((scene) => samples.some((point) => contains(scene.footprint, point)))
-    for (const scene of useful.slice(0, SCENES_PER_SQUARE)) {
-      await paint(scene, points, out, covered)
-      if (countGaps(out) === 0) break
+    const ordered = await clearestFirst(useful, missingBox(points, out)!, resolutionOf(points))
+    for (const scene of ordered.slice(0, SCENES_PER_SQUARE)) {
+      await paint(scene, points, out)
+      if (!hasGaps(out)) break
     }
   }
-  fillGaps(out, covered)
   // El esfuerzo mínimo usa una cuarta parte de la CPU con un tamaño parecido.
   return sharp(out, { raw: { width: SIZE, height: SIZE, channels: 4 } }).webp({ quality: 90, effort: 1 }).toBuffer()
 }
@@ -228,7 +198,7 @@ interface Entry {
 const cache = new LRUCache<string, Entry>({ max: 600, ttl: 30 * 60_000 })
 const queue = new RecentFirstQueue(2)
 
-/** Tesela con la pasada más reciente. Los huecos se llenan con pasadas anteriores. */
+/** Tesela con la pasada reciente más despejada. Los huecos se llenan con pasadas anteriores. */
 export function sentinelTile(
   z: number,
   x: number,

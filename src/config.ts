@@ -12,6 +12,6 @@ export const config = {
   port: number('PORT', 4000, 1, 65535),
   host: process.env.HOST ?? '0.0.0.0',
   corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:5173').split(',').map((o) => o.trim()),
-  maxCloudCover: number('MAX_CLOUD_COVER', 40, 0, 100),
+  maxCloudCover: number('MAX_CLOUD_COVER', 80, 0, 100),
   aircraftIntervalMs: number('AIRCRAFT_INTERVAL_SECONDS', 10, 2, 300) * 1000,
 }
