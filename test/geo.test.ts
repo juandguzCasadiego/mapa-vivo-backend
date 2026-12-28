@@ -57,3 +57,13 @@ describe('celdas', () => {
     expect(small.slice(9, 12)).toBe(big.slice(8, 11))
   })
 })
+
+describe('cuadrícula', () => {
+  it('separa las líneas por el tamaño pedido', () => {
+    const grid = gridLines({ west: -74.075, south: 4.708, east: -74.07, north: 4.713 }, 100)
+    expect(meters(grid.coordinates[0]![0]!, grid.coordinates[1]![0]!)).toBeCloseTo(100, -1)
+  })
+  it('se niega a dibujar un país entero', () => {
+    expect(() => gridLines({ west: -79, south: -4, east: -67, north: 12 }, 100)).toThrow(GridTooDenseError)
+  })
+})
