@@ -20,7 +20,7 @@ Queda en `http://localhost:4000`.
 | --- | --- |
 | `GET /api/health` | Estado del servicio |
 | `GET /api/clouds` | Última imagen de cada satélite geoestacionario |
-| `GET /api/cells?lon&lat&size` | Celda que contiene el punto y su última pasada. `size` es 100 (1 ha) o 10 (100 m²) |
+| `GET /api/cells?lon&lat&size` | Celda que contiene el punto y su última pasada. `size` es 100 (1 ha), 50 (2.500 m², por defecto) o 10 (100 m²) |
 | `GET /api/grid?west&south&east&north&size` | Líneas de la cuadrícula en GeoJSON |
 | `GET /api/sentinel/:z/:x/:y` | Tesela WebP de Sentinel-2, zoom 11 a 15 |
 | `WS /api/aircraft` | El cliente envía `{lon, lat, radiusNm}` y recibe los aviones de esa zona |

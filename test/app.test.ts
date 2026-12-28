@@ -14,7 +14,7 @@ it('responde el estado', async () => {
 
 it('valida los parámetros', async () => {
   expect((await app.inject('/api/cells?lon=200&lat=4')).statusCode).toBe(400)
-  expect((await app.inject('/api/cells?lon=-74&lat=4&size=50')).statusCode).toBe(400)
+  expect((await app.inject('/api/cells?lon=-74&lat=4&size=30')).statusCode).toBe(400)
   expect((await app.inject('/api/cells?lon=0&lat=88')).statusCode).toBe(422)
   expect((await app.inject('/api/sentinel/10/1/1')).statusCode).toBe(400)
   expect((await app.inject('/api/sentinel/11/5000/1')).statusCode).toBe(404)
