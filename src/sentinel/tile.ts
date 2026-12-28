@@ -4,6 +4,7 @@ import { contains } from '../geo/polygon.js'
 import { MAX_LAT, MIN_LAT, squareAt, toUtm, zoneOfSquare, type LonLat } from '../geo/utm.js'
 import { openRaster, readWindow, type PixelWindow, type Raster } from './raster.js'
 import { recentScenes, type Scene } from './scenes.js'
+import { sharpenWindow } from './sharpen.js'
 
 export const MIN_ZOOM = 11
 export const MAX_ZOOM = 15
@@ -17,7 +18,20 @@ export function pixelToLonLat(z: number, x: number, y: number): LonLat {
   return [lon, lat]
 }
 
-/** Copia un píxel de la escena. El negro puro es la marca de "sin dato" de Sentinel-2. */
+/** Pesos de Catmull-Rom para los cuatro vecinos de una posición entre dos píxeles. */
+export function cubicWeights(t: number): [number, number, number, number] {
+  return [
+    ((-t + 2) * t - 1) * t * 0.5,
+    ((3 * t - 5) * t * t + 2) * 0.5,
+    ((-3 * t + 4) * t + 1) * t * 0.5,
+    (t - 1) * t * t * 0.5,
+  ]
+}
+
+/**
+ * Copia un punto de la escena con interpolación bicúbica. El negro puro es la
+ * marca de "sin dato" de Sentinel-2: junto a él se usa el píxel más cercano.
+ */
 export function copyPixel(
   source: PixelWindow,
   raster: Pick<Raster, 'west' | 'north'>,
@@ -26,17 +40,48 @@ export function copyPixel(
   out: Uint8Array,
   offset: number,
 ): boolean {
-  const column = Math.floor((easting - raster.west) / source.resolution) - source.left
-  const row = Math.floor((raster.north - northing) / source.resolution) - source.top
-  if (column < 0 || row < 0 || column >= source.width || row >= source.height) return false
-  const at = (row * source.width + column) * 3
-  const r = source.data[at]!
-  const g = source.data[at + 1]!
-  const b = source.data[at + 2]!
-  if (r === 0 && g === 0 && b === 0) return false
-  out[offset] = r
-  out[offset + 1] = g
-  out[offset + 2] = b
+  const { data, width, height } = source
+  const x = (easting - raster.west) / source.resolution - source.left
+  const y = (raster.north - northing) / source.resolution - source.top
+  const column = Math.floor(x)
+  const row = Math.floor(y)
+  if (column < 0 || row < 0 || column >= width || row >= height) return false
+  const nearest = (row * width + column) * 3
+  if (data[nearest] === 0 && data[nearest + 1] === 0 && data[nearest + 2] === 0) return false
+
+  let r = data[nearest]!
+  let g = data[nearest + 1]!
+  let b = data[nearest + 2]!
+  const left = Math.floor(x - 0.5) - 1
+  const top = Math.floor(y - 0.5) - 1
+  if (left >= 0 && top >= 0 && left + 3 < width && top + 3 < height) {
+    const across = cubicWeights(x - 0.5 - (left + 1))
+    const down = cubicWeights(y - 0.5 - (top + 1))
+    let sumR = 0
+    let sumG = 0
+    let sumB = 0
+    let complete = true
+    for (let j = 0; j < 4 && complete; j++) {
+      for (let i = 0; i < 4; i++) {
+        const at = ((top + j) * width + left + i) * 3
+        const pr = data[at]!
+        const pg = data[at + 1]!
+        const pb = data[at + 2]!
+        if (pr === 0 && pg === 0 && pb === 0) {
+          complete = false
+          break
+        }
+        const weight = across[i]! * down[j]!
+        sumR += pr * weight
+        sumG += pg * weight
+        sumB += pb * weight
+      }
+    }
+    if (complete) [r, g, b] = [sumR, sumG, sumB]
+  }
+  out[offset] = Math.min(255, Math.max(0, Math.round(r)))
+  out[offset + 1] = Math.min(255, Math.max(0, Math.round(g)))
+  out[offset + 2] = Math.min(255, Math.max(0, Math.round(b)))
   out[offset + 3] = 255
   return true
 }
@@ -60,8 +105,9 @@ async function paint(scene: Scene, points: [number, number][], out: Uint8Array):
     north = Math.max(north, n)
   }
   const raster = await openRaster(scene.imageUrl)
-  const source = await readWindow(raster, { west, south, east, north }, (north - south) / SIZE)
-  if (!source) return
+  const found = await readWindow(raster, { west, south, east, north }, (north - south) / SIZE)
+  if (!found) return
+  const source = sharpenWindow(found)
   for (let i = 0; i < points.length; i++) {
     if (out[i * 4 + 3] !== 0) continue
     copyPixel(source, raster, points[i]![0], points[i]![1], out, i * 4)
