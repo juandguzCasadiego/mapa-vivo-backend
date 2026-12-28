@@ -52,6 +52,20 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
     },
   )
 
+  app.get<{ Querystring: Bounds & { size: CellSize } }>(
+    '/api/grid',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          required: ['west', 'south', 'east', 'north'],
+          properties: { west: lon, south: lat, east: lon, north: lat, size },
+        },
+      },
+    },
+    (request) => gridLines(request.query, request.query.size),
+  )
+
 
   return app
 }
