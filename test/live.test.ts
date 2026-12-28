@@ -34,3 +34,51 @@ describe('aviones', () => {
     expect(zoneFor({ lon: 0, lat: 0, radiusNm: 9000 }).radiusNm).toBe(250)
   })
 })
+
+describe('reparto de aviones', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  it('comparte la consulta y para cuando se va el último cliente', async () => {
+    const source = vi.fn().mockResolvedValue([])
+    const hub = new AircraftHub(source, 1000)
+    const view = { lon: 0, lat: 0, radiusNm: 10 }
+    const first = vi.fn()
+    const second = vi.fn()
+    const leaveFirst = hub.subscribe(view, first)
+    const leaveSecond = hub.subscribe(view, second)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(source).toHaveBeenCalledTimes(2)
+    expect(first).toHaveBeenCalledTimes(2)
+    leaveFirst()
+    expect(hub.activeZones).toBe(1)
+    leaveSecond()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(source).toHaveBeenCalledTimes(2)
+    expect(hub.activeZones).toBe(0)
+  })
+
+  it('informa el fallo y vuelve a intentar', async () => {
+    const source = vi.fn().mockRejectedValueOnce(new Error('caído')).mockResolvedValue([])
+    const hub = new AircraftHub(source, 1000)
+    const send = vi.fn()
+    const leave = hub.subscribe({ lon: 0, lat: 0, radiusNm: 10 }, send)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(send.mock.calls.map(([m]) => m.type)).toEqual(['error', 'aircraft'])
+    leave()
+  })
+
+  it('respeta la pausa entre consultas aunque una falle', async () => {
+    const throttle = createThrottle(1000)
+    const starts: number[] = []
+    const begin = Date.now()
+    const task = (fail: boolean) => async () => {
+      starts.push(Date.now() - begin)
+      if (fail) throw new Error('caído')
+    }
+    const results = Promise.allSettled([throttle(task(true)), throttle(task(false)), throttle(task(false))])
+    await vi.advanceTimersByTimeAsync(3000)
+    expect((await results).map((r) => r.status)).toEqual(['rejected', 'fulfilled', 'fulfilled'])
+    expect(starts).toEqual([0, 1000, 2000])
+  })
+})
