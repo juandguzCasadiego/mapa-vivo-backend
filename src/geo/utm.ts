@@ -31,3 +31,12 @@ export function squareAt(lon: number, lat: number): string {
   assertInRange(lon, lat)
   return toMgrs([lon === 180 ? -180 : lon, lat], 0).padStart(5, '0')
 }
+
+/** La zona sale de MGRS para respetar las excepciones de Noruega y Svalbard. */
+export function zoneAt(lon: number, lat: number): UtmZone {
+  return zoneOfSquare(squareAt(lon, lat))
+}
+
+export function zoneOfSquare(square: string): UtmZone {
+  return { number: Number(square.slice(0, 2)), south: square.charAt(2) < 'N' }
+}
