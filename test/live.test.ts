@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseAircraft } from '../src/aircraft/client.js'
 import { AircraftHub, zoneFor } from '../src/aircraft/hub.js'
 import { defaultTime, latestTime, SATELLITES } from '../src/clouds/layers.js'
+import { RateLimitError } from '../src/lib/http.js'
 import { createThrottle } from '../src/lib/throttle.js'
 
 describe('nubes', () => {
@@ -78,6 +79,23 @@ describe('reparto de aviones', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(send.mock.calls.map(([m]) => m.type)).toEqual(['error', 'aircraft'])
     leave()
+  })
+
+  it('conserva el último lote y espera lo que pide el límite', async () => {
+    const source = vi.fn().mockResolvedValueOnce([]).mockRejectedValueOnce(new RateLimitError('adsb.fi', 30_000)).mockResolvedValue([])
+    const hub = new AircraftHub(source, 1000)
+    const view = { lon: 0, lat: 0, radiusNm: 10 }
+    const leave = hub.subscribe(view, vi.fn())
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(source).toHaveBeenCalledTimes(2)
+    const late = vi.fn()
+    const leaveLate = hub.subscribe(view, late)
+    expect(late.mock.calls.map(([m]) => m.type)).toEqual(['aircraft', 'error'])
+    expect(late.mock.calls[0]![0].ageMs).toBe(5000)
+    await vi.advanceTimersByTimeAsync(26_000)
+    expect(source).toHaveBeenCalledTimes(3)
+    leave()
+    leaveLate()
   })
 
   it('respeta la pausa entre consultas aunque una falle', async () => {
