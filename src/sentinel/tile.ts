@@ -16,3 +16,27 @@ export function pixelToLonLat(z: number, x: number, y: number): LonLat {
   const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / scale))) * 180) / Math.PI
   return [lon, lat]
 }
+
+/** Copia un píxel de la escena. El negro puro es la marca de "sin dato" de Sentinel-2. */
+export function copyPixel(
+  source: PixelWindow,
+  raster: Pick<Raster, 'west' | 'north'>,
+  easting: number,
+  northing: number,
+  out: Uint8Array,
+  offset: number,
+): boolean {
+  const column = Math.floor((easting - raster.west) / source.resolution) - source.left
+  const row = Math.floor((raster.north - northing) / source.resolution) - source.top
+  if (column < 0 || row < 0 || column >= source.width || row >= source.height) return false
+  const at = (row * source.width + column) * 3
+  const r = source.data[at]!
+  const g = source.data[at + 1]!
+  const b = source.data[at + 2]!
+  if (r === 0 && g === 0 && b === 0) return false
+  out[offset] = r
+  out[offset + 1] = g
+  out[offset + 2] = b
+  out[offset + 3] = 255
+  return true
+}
