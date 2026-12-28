@@ -92,3 +92,17 @@ async function render(z: number, x: number, y: number, maxCloudCover: number): P
   }
   return sharp(out, { raw: { width: SIZE, height: SIZE, channels: 4 } }).webp({ quality: 88 }).toBuffer()
 }
+
+const cache = new LRUCache<string, Promise<Buffer>>({ max: 2000, ttl: 30 * 60_000 })
+
+/** Tesela con la pasada más reciente. Los huecos se llenan con pasadas anteriores. */
+export function sentinelTile(z: number, x: number, y: number, maxCloudCover: number): Promise<Buffer> {
+  const key = `${z}/${x}/${y}/${maxCloudCover}`
+  let found = cache.get(key)
+  if (!found) {
+    found = render(z, x, y, maxCloudCover)
+    cache.set(key, found)
+    found.catch(() => cache.delete(key))
+  }
+  return found
+}
