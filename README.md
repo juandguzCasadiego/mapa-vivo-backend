@@ -33,7 +33,7 @@ Queda en `http://localhost:4000`.
 | Nubes de América, Asia oriental y Oceanía | NASA GIBS (GOES-East, GOES-West, Himawari) | 10 minutos, con 20 a 60 de retraso | 1 a 2 km |
 | Nubes de Europa, África y Oriente Medio | EUMETSAT (Meteosat) | 10 minutos | 1 a 2 km |
 | Nubes de Asia central e Índico | EUMETSAT (Meteosat, infrarrojo) | 15 minutos | 3 km |
-| Suelo | Sentinel-2 en AWS | Cada 3 a 5 días según el lugar | 10 m |
+| Suelo | Sentinel-2 en AWS, con el catálogo Earth Search | Cada 3 a 5 días según el lugar | 10 m |
 
 Ningún satélite público transmite video del suelo. Sentinel-2 es la imagen abierta más reciente a esta escala, y su píxel mide justo 100 m². Las teselas se interpolan y se realzan para que se vean mejor, pero no contienen más detalle que ese.
 
