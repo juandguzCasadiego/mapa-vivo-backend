@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toUtm, zoneAt } from '../src/geo/utm.js'
-import { monthPrefixes, parsePrefixes } from '../src/sentinel/scenes.js'
+import { monthPrefixes, parsePrefixes, scenePrefix, searchUrl } from '../src/sentinel/scenes.js'
 import { copyPixel, cubicWeights, pixelToLonLat, projectTile } from '../src/sentinel/tile.js'
 
 describe('búsqueda de escenas', () => {
@@ -9,6 +9,16 @@ describe('búsqueda de escenas', () => {
       'sentinel-s2-l2a-cogs/4/Q/FJ/2026/1/',
       'sentinel-s2-l2a-cogs/4/Q/FJ/2025/12/',
     ])
+  })
+  it('deduce la dirección de una escena', () => {
+    expect(scenePrefix('S2B_18NTM_20261221_0_L2A')).toBe('sentinel-s2-l2a-cogs/18/N/TM/2026/12/S2B_18NTM_20261221_0_L2A/')
+    expect(scenePrefix('S2A_4QFJ_20260105_1_L2A')).toBe('sentinel-s2-l2a-cogs/4/Q/FJ/2026/1/S2A_4QFJ_20260105_1_L2A/')
+    expect(scenePrefix('otra')).toBeNull()
+  })
+  it('consulta el catálogo por cuadrado, nubosidad y fecha', () => {
+    const params = new URL(searchUrl('18NTM', 40, new Date('2026-12-28T12:00:00Z'))).searchParams
+    expect(JSON.parse(params.get('query')!)).toEqual({ 'grid:code': { eq: 'MGRS-18NTM' }, 'eo:cloud_cover': { lte: 40 } })
+    expect(params.get('datetime')).toBe('2026-06-28T00:00:00Z/..')
   })
   it('lee las carpetas del listado de S3', () => {
     const xml =
