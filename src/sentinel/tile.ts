@@ -1,6 +1,7 @@
 import { LRUCache } from 'lru-cache'
 import sharp from 'sharp'
 import { contains } from '../geo/polygon.js'
+import { RecentFirstQueue } from '../lib/queue.js'
 import { MAX_LAT, MIN_LAT, squareAt, toUtm, zoneOfSquare, type LonLat, type UtmZone } from '../geo/utm.js'
 import { isHidden } from './clouds.js'
 import { openRaster, readWindow, type PixelWindow, type Raster } from './raster.js'
@@ -205,16 +206,44 @@ async function render(z: number, x: number, y: number, maxCloudCover: number): P
   return sharp(out, { raw: { width: SIZE, height: SIZE, channels: 4 } }).webp({ quality: 90, effort: 1 }).toBuffer()
 }
 
-const cache = new LRUCache<string, Promise<Buffer>>({ max: 600, ttl: 30 * 60_000 })
+interface Entry {
+  image: Promise<Buffer>
+  pending: boolean
+  /** Peticiones que esperan esta tesela. Si todas se cancelan, no se dibuja. */
+  waiting: (() => boolean)[]
+}
+
+const cache = new LRUCache<string, Entry>({ max: 600, ttl: 30 * 60_000 })
+const queue = new RecentFirstQueue(2)
 
 /** Tesela con la pasada más reciente. Los huecos se llenan con pasadas anteriores. */
-export function sentinelTile(z: number, x: number, y: number, maxCloudCover: number): Promise<Buffer> {
+export function sentinelTile(
+  z: number,
+  x: number,
+  y: number,
+  maxCloudCover: number,
+  wanted: () => boolean = () => true,
+): Promise<Buffer> {
   const key = `${z}/${x}/${y}/${maxCloudCover}`
-  let found = cache.get(key)
-  if (!found) {
-    found = render(z, x, y, maxCloudCover)
-    cache.set(key, found)
-    found.catch(() => cache.delete(key))
+  const found = cache.get(key)
+  if (found) {
+    if (found.pending) found.waiting.push(wanted)
+    return found.image
   }
-  return found
+  const waiting = [wanted]
+  const image = queue.run(
+    () => render(z, x, y, maxCloudCover),
+    () => waiting.some((stillWanted) => stillWanted()),
+  )
+  const entry: Entry = { image, pending: true, waiting }
+  cache.set(key, entry)
+  image
+    .catch(() => {
+      if (cache.get(key) === entry) cache.delete(key)
+    })
+    .finally(() => {
+      entry.pending = false
+      waiting.length = 0
+    })
+  return image
 }
