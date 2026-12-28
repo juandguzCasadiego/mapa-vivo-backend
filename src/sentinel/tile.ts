@@ -40,3 +40,30 @@ export function copyPixel(
   out[offset + 3] = 255
   return true
 }
+
+/** Centro, bordes y esquinas de la tesela, con el centro primero. */
+function samplesOfTile(z: number, x: number, y: number): LonLat[] {
+  return [0.5, 0, 1]
+    .flatMap((dx) => [0.5, 0, 1].map((dy) => pixelToLonLat(z, x + dx, y + dy)))
+    .filter(([, lat]) => lat >= MIN_LAT && lat < MAX_LAT)
+}
+
+async function paint(scene: Scene, points: [number, number][], out: Uint8Array): Promise<void> {
+  let west = Infinity
+  let south = Infinity
+  let east = -Infinity
+  let north = -Infinity
+  for (const [e, n] of points) {
+    west = Math.min(west, e)
+    east = Math.max(east, e)
+    south = Math.min(south, n)
+    north = Math.max(north, n)
+  }
+  const raster = await openRaster(scene.imageUrl)
+  const source = await readWindow(raster, { west, south, east, north }, (north - south) / SIZE)
+  if (!source) return
+  for (let i = 0; i < points.length; i++) {
+    if (out[i * 4 + 3] !== 0) continue
+    copyPixel(source, raster, points[i]![0], points[i]![1], out, i * 4)
+  }
+}
