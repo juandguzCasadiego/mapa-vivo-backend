@@ -30,3 +30,30 @@ describe('zonas UTM', () => {
     expect(() => squareAt(0, 86)).toThrow(OutOfRangeError)
   })
 })
+
+describe('celdas', () => {
+  const places: [string, number, number][] = [
+    ['Bogotá', -74.0721, 4.711],
+    ['Buenos Aires', -58.3816, -34.6037],
+    ['Tokio', 139.6917, 35.6895],
+    ['Reikiavik', -21.9426, 64.1466],
+  ]
+  for (const [name, lon, lat] of places) {
+    for (const size of [100, 10] as const) {
+      it(`mide ${size} m por lado y contiene el punto en ${name}`, () => {
+        const cell = cellAt(lon, lat, size)
+        expect(meters(cell.polygon[0]!, cell.polygon[1]!) / size).toBeCloseTo(1, 1)
+        expect(meters(cell.polygon[1]!, cell.polygon[2]!) / size).toBeCloseTo(1, 1)
+        expect(meters(cell.center, [lon, lat])).toBeLessThan(size * 0.72)
+        expect(cellAt(...cell.center, size).id).toBe(cell.id)
+      })
+    }
+  }
+  it('la hectárea contiene a su celda de 100 m²', () => {
+    const big = cellAt(-74.0721, 4.711, 100).id
+    const small = cellAt(-74.0721, 4.711, 10).id
+    expect(big).toMatch(/^18NXL\d{6}$/)
+    expect(small.slice(0, 8)).toBe(big.slice(0, 8))
+    expect(small.slice(9, 12)).toBe(big.slice(8, 11))
+  })
+})
