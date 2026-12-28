@@ -27,3 +27,27 @@ export interface RawAircraft {
   track?: number | null
   seen_pos?: number | null
 }
+
+const MAX_AGE_SECONDS = 60
+
+export function parseAircraft(raw: RawAircraft[]): Aircraft[] {
+  const parsed: Aircraft[] = []
+  for (const item of raw) {
+    if (item.lat == null || item.lon == null) continue
+    const age = item.seen_pos ?? 0
+    if (age > MAX_AGE_SECONDS) continue
+    parsed.push({
+      id: item.hex,
+      callsign: item.flight?.trim() || null,
+      type: item.t ?? null,
+      lon: item.lon,
+      lat: item.lat,
+      altitude:
+        item.alt_baro === 'ground' ? 0 : typeof item.alt_baro === 'number' ? Math.round(item.alt_baro * 0.3048) : null,
+      speed: item.gs == null ? null : Math.round(item.gs * 1.852),
+      heading: item.track ?? null,
+      age,
+    })
+  }
+  return parsed
+}
