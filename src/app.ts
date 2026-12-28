@@ -1,0 +1,45 @@
+import cors from '@fastify/cors'
+import websocket from '@fastify/websocket'
+import Fastify, { type FastifyInstance } from 'fastify'
+import { aircraftNear } from './aircraft/client.js'
+import { AircraftHub, type View } from './aircraft/hub.js'
+import { cloudLayers } from './clouds/layers.js'
+import { config } from './config.js'
+import { cellAt, type CellSize } from './geo/cell.js'
+import { GridTooDenseError, gridLines, type Bounds } from './geo/grid.js'
+import { OutOfRangeError } from './geo/utm.js'
+import { UpstreamError } from './lib/http.js'
+import { latestSceneAt } from './sentinel/latest.js'
+import { MAX_ZOOM, MIN_ZOOM, sentinelTile } from './sentinel/tile.js'
+
+const lon = { type: 'number', minimum: -180, maximum: 180 }
+const lat = { type: 'number', minimum: -90, maximum: 90 }
+const size = { type: 'integer', enum: [10, 100], default: 100 }
+
+
+export async function buildApp(options: { logger?: boolean } = {}): Promise<FastifyInstance> {
+  const app = Fastify({ logger: options.logger ?? false })
+  const hub = new AircraftHub(aircraftNear, config.aircraftIntervalMs)
+
+  await app.register(cors, { origin: config.corsOrigins })
+  await app.register(websocket, { options: { maxPayload: 1024 } })
+
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof OutOfRangeError || error instanceof GridTooDenseError) {
+      return reply.code(422).send({ message: error.message })
+    }
+    if (error instanceof UpstreamError) {
+      request.log.warn(error)
+      return reply.code(502).send({ message: error.message })
+    }
+    const status = (error as { statusCode?: number }).statusCode ?? 500
+    if (status < 500) return reply.code(status).send({ message: (error as Error).message })
+    request.log.error(error)
+    return reply.code(500).send({ message: 'Error interno del servidor' })
+  })
+
+  app.get('/api/health', () => ({ status: 'ok', aircraftZones: hub.activeZones }))
+
+
+  return app
+}
