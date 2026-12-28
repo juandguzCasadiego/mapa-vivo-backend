@@ -7,7 +7,7 @@ export async function latestSceneAt(
   lon: number,
   lat: number,
   maxCloudCover: number,
-): Promise<Omit<Scene, 'footprint'> | null> {
+): Promise<Omit<Scene, 'footprint' | 'maskUrl'> | null> {
   const scenes = await recentScenes(squareAt(lon, lat), maxCloudCover)
   const scene = scenes.find((s) => contains(s.footprint, [lon, lat]))
   if (!scene) return null

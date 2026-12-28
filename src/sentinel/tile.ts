@@ -2,6 +2,7 @@ import { LRUCache } from 'lru-cache'
 import sharp from 'sharp'
 import { contains } from '../geo/polygon.js'
 import { MAX_LAT, MIN_LAT, squareAt, toUtm, zoneOfSquare, type LonLat, type UtmZone } from '../geo/utm.js'
+import { isHidden } from './clouds.js'
 import { openRaster, readWindow, type PixelWindow, type Raster } from './raster.js'
 import { recentScenes, type Scene } from './scenes.js'
 import { sharpenWindow } from './sharpen.js'
@@ -125,48 +126,83 @@ export function projectTile(zone: UtmZone, z: number, x: number, y: number): Flo
   return points
 }
 
-async function paint(scene: Scene, points: Float64Array, out: Uint8Array): Promise<void> {
+/** Bajo este porcentaje no vale la pena descargar el mapa de nubes. */
+const CLEAR_SCENE = 1
+
+/**
+ * Pinta los píxeles que faltan. Lo tapado por nubes queda en "covered" por si
+ * ninguna otra pasada muestra ese punto despejado.
+ */
+async function paint(scene: Scene, points: Float64Array, out: Uint8Array, covered: Uint8Array): Promise<void> {
   let west = Infinity
   let south = Infinity
   let east = -Infinity
   let north = -Infinity
-  for (let i = 0; i < points.length; i += 2) {
-    const e = points[i]!
-    const n = points[i + 1]!
-    west = Math.min(west, e)
-    east = Math.max(east, e)
-    south = Math.min(south, n)
-    north = Math.max(north, n)
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    if (out[i * 4 + 3] !== 0) continue
+    const e = points[i * 2]!
+    const n = points[i * 2 + 1]!
+    if (e < west) west = e
+    if (e > east) east = e
+    if (n < south) south = n
+    if (n > north) north = n
   }
-  const raster = await openRaster(scene.imageUrl)
-  const found = await readWindow(raster, { west, south, east, north }, (north - south) / SIZE)
+  if (west === Infinity) return
+  const box = { west, south, east, north }
+  const resolution = (points[points.length - 2]! - points[0]!) / SIZE
+  const readMask = async () => {
+    if (scene.cloudCover < CLEAR_SCENE) return null
+    const raster = await openRaster(scene.maskUrl)
+    const window = await readWindow(raster, box, Math.max(20, resolution))
+    return window && { raster, window }
+  }
+  const [raster, mask] = await Promise.all([
+    openRaster(scene.imageUrl),
+    // Sin mapa de nubes la imagen sigue sirviendo.
+    readMask().catch(() => null),
+  ])
+  const found = await readWindow(raster, box, resolution)
   if (!found) return
   const source = sharpenWindow(found)
   for (let i = 0; i < SIZE * SIZE; i++) {
-    if (out[i * 4 + 3] !== 0) continue
-    copyPixel(source, raster, points[i * 2]!, points[i * 2 + 1]!, out, i * 4)
+    const at = i * 4
+    if (out[at + 3] !== 0) continue
+    const e = points[i * 2]!
+    const n = points[i * 2 + 1]!
+    if (!mask || !isHidden(mask.window, mask.raster, e, n)) copyPixel(source, raster, e, n, out, at)
+    else if (covered[at + 3] === 0) copyPixel(source, raster, e, n, covered, at)
   }
 }
 
-function hasGaps(out: Uint8Array): boolean {
-  for (let i = 3; i < out.length; i += 4) if (out[i] === 0) return true
-  return false
+function countGaps(out: Uint8Array): number {
+  let gaps = 0
+  for (let i = 3; i < out.length; i += 4) if (out[i] === 0) gaps++
+  return gaps
+}
+
+function fillGaps(out: Uint8Array, covered: Uint8Array): void {
+  for (let at = 0; at < out.length; at += 4) {
+    if (out[at + 3] === 0) out.set(covered.subarray(at, at + 4), at)
+  }
 }
 
 async function render(z: number, x: number, y: number, maxCloudCover: number): Promise<Buffer> {
   const out = new Uint8Array(SIZE * SIZE * 4)
+  const covered = new Uint8Array(SIZE * SIZE * 4)
   const samples = samplesOfTile(z, x, y)
   for (const square of new Set(samples.map(([lon, lat]) => squareAt(lon, lat)))) {
-    if (!hasGaps(out)) break
+    if (countGaps(out) === 0) break
     const points = projectTile(zoneOfSquare(square), z, x, y)
     const scenes = await recentScenes(square, maxCloudCover)
     const useful = scenes.filter((scene) => samples.some((point) => contains(scene.footprint, point)))
     for (const scene of useful.slice(0, SCENES_PER_SQUARE)) {
-      await paint(scene, points, out)
-      if (!hasGaps(out)) break
+      await paint(scene, points, out, covered)
+      if (countGaps(out) === 0) break
     }
   }
-  return sharp(out, { raw: { width: SIZE, height: SIZE, channels: 4 } }).webp({ quality: 92 }).toBuffer()
+  fillGaps(out, covered)
+  // El esfuerzo mínimo usa una cuarta parte de la CPU con un tamaño parecido.
+  return sharp(out, { raw: { width: SIZE, height: SIZE, channels: 4 } }).webp({ quality: 90, effort: 1 }).toBuffer()
 }
 
 const cache = new LRUCache<string, Promise<Buffer>>({ max: 600, ttl: 30 * 60_000 })
