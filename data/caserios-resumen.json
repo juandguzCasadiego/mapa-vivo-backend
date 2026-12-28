@@ -1,40 +1,231 @@
 {
   "generado": "2026-12-28",
-  "zonas": 4,
-  "celdas": 70747,
-  "caserios_reales": 3300,
-  "focos": 316,
-  "focos_nuevos": 220,
+  "zonas": 27,
+  "celdas": 473563,
+  "caserios_reales": 33380,
+  "focos": 4432,
+  "focos_nuevos": 886,
   "modelos": {
     "Regresión logística": {
-      "precision": 0.117,
-      "cobertura": 0.262,
-      "f1": 0.161,
-      "precision_media": 0.281
+      "precision": 0.502,
+      "cobertura": 0.502,
+      "f1": 0.502,
+      "precision_media": 0.516
     },
     "Bosque aleatorio": {
-      "precision": 0.187,
-      "cobertura": 0.219,
-      "f1": 0.202,
-      "precision_media": 0.39
+      "precision": 0.485,
+      "cobertura": 0.49,
+      "f1": 0.487,
+      "precision_media": 0.555
     },
     "Árboles potenciados": {
-      "precision": 0.145,
-      "cobertura": 0.209,
-      "f1": 0.172,
-      "precision_media": 0.325
+      "precision": 0.504,
+      "cobertura": 0.481,
+      "f1": 0.492,
+      "precision_media": 0.552
     },
     "Red convolucional": {
-      "precision": 0.293,
-      "cobertura": 0.358,
-      "f1": 0.323,
-      "precision_media": 0.616
+      "precision": 0.652,
+      "cobertura": 0.664,
+      "f1": 0.658,
+      "precision_media": 0.717
     },
-    "Acuerdo de 3 o más modelos": {
-      "precision": 0.196,
-      "cobertura": 0.195,
-      "f1": 0.195,
-      "precision_media": 0.136
+    "Focos publicados": {
+      "precision": 0.681,
+      "cobertura": 0.426,
+      "f1": 0.524,
+      "precision_media": 0.602
+    }
+  },
+  "por_zona": {
+    "Samaniego, Nariño": {
+      "caserios_reales": 1911,
+      "focos": 360,
+      "sin_edificios_conocidos": 14,
+      "precision": 0.885,
+      "cobertura": 0.634
+    },
+    "Leticia, Amazonas": {
+      "caserios_reales": 903,
+      "focos": 124,
+      "sin_edificios_conocidos": 39,
+      "precision": 0.748,
+      "cobertura": 0.763
+    },
+    "San José del Guaviare, Guaviare": {
+      "caserios_reales": 326,
+      "focos": 304,
+      "sin_edificios_conocidos": 59,
+      "precision": 0.466,
+      "cobertura": 0.828
+    },
+    "Istmina, Chocó": {
+      "caserios_reales": 160,
+      "focos": 167,
+      "sin_edificios_conocidos": 163,
+      "precision": 0.071,
+      "cobertura": 0.919
+    },
+    "Tumaco, Nariño": {
+      "caserios_reales": 395,
+      "focos": 190,
+      "sin_edificios_conocidos": 95,
+      "precision": 0.399,
+      "cobertura": 0.524
+    },
+    "Puerto Asís, Putumayo": {
+      "caserios_reales": 521,
+      "focos": 130,
+      "sin_edificios_conocidos": 18,
+      "precision": 0.808,
+      "cobertura": 0.695
+    },
+    "Puerto Leguízamo, Putumayo": {
+      "caserios_reales": 163,
+      "focos": 54,
+      "sin_edificios_conocidos": 25,
+      "precision": 0.709,
+      "cobertura": 0.761
+    },
+    "Florencia, Caquetá": {
+      "caserios_reales": 1301,
+      "focos": 255,
+      "sin_edificios_conocidos": 45,
+      "precision": 0.755,
+      "cobertura": 0.936
+    },
+    "Cartagena del Chairá, Caquetá": {
+      "caserios_reales": 206,
+      "focos": 116,
+      "sin_edificios_conocidos": 25,
+      "precision": 0.622,
+      "cobertura": 0.67
+    },
+    "Calamar, Guaviare": {
+      "caserios_reales": 188,
+      "focos": 279,
+      "sin_edificios_conocidos": 58,
+      "precision": 0.423,
+      "cobertura": 0.718
+    },
+    "Vista Hermosa, Meta": {
+      "caserios_reales": 223,
+      "focos": 160,
+      "sin_edificios_conocidos": 22,
+      "precision": 0.584,
+      "cobertura": 0.61
+    },
+    "Puerto Gaitán, Meta": {
+      "caserios_reales": 370,
+      "focos": 71,
+      "sin_edificios_conocidos": 15,
+      "precision": 0.785,
+      "cobertura": 0.692
+    },
+    "Cumaribo, Vichada": {
+      "caserios_reales": 107,
+      "focos": 24,
+      "sin_edificios_conocidos": 12,
+      "precision": 0.723,
+      "cobertura": 0.439
+    },
+    "Orocué, Casanare": {
+      "caserios_reales": 177,
+      "focos": 4,
+      "sin_edificios_conocidos": 1,
+      "precision": 0.96,
+      "cobertura": 0.271
+    },
+    "Tame, Arauca": {
+      "caserios_reales": 733,
+      "focos": 22,
+      "sin_edificios_conocidos": 0,
+      "precision": 0.98,
+      "cobertura": 0.203
+    },
+    "Quibdó, Chocó": {
+      "caserios_reales": 652,
+      "focos": 68,
+      "sin_edificios_conocidos": 31,
+      "precision": 0.797,
+      "cobertura": 0.698
+    },
+    "El Tambo, Cauca": {
+      "caserios_reales": 3210,
+      "focos": 485,
+      "sin_edificios_conocidos": 7,
+      "precision": 0.901,
+      "cobertura": 0.393
+    },
+    "Pitalito, Huila": {
+      "caserios_reales": 2783,
+      "focos": 362,
+      "sin_edificios_conocidos": 47,
+      "precision": 0.653,
+      "cobertura": 0.871
+    },
+    "Campohermoso, Boyacá": {
+      "caserios_reales": 257,
+      "focos": 20,
+      "sin_edificios_conocidos": 8,
+      "precision": 0.714,
+      "cobertura": 0.097
+    },
+    "Tierralta, Córdoba": {
+      "caserios_reales": 1284,
+      "focos": 309,
+      "sin_edificios_conocidos": 56,
+      "precision": 0.733,
+      "cobertura": 0.589
+    },
+    "Uribia, La Guajira": {
+      "caserios_reales": 2242,
+      "focos": 174,
+      "sin_edificios_conocidos": 15,
+      "precision": 0.618,
+      "cobertura": 0.14
+    },
+    "Puerto Nariño, Amazonas": {
+      "caserios_reales": 169,
+      "focos": 65,
+      "sin_edificios_conocidos": 38,
+      "precision": 0.467,
+      "cobertura": 0.763
+    },
+    "Inírida, Guainía": {
+      "caserios_reales": 336,
+      "focos": 58,
+      "sin_edificios_conocidos": 23,
+      "precision": 0.556,
+      "cobertura": 0.83
+    },
+    "Mitú, Vaupés": {
+      "caserios_reales": 318,
+      "focos": 128,
+      "sin_edificios_conocidos": 69,
+      "precision": 0.472,
+      "cobertura": 0.89
+    },
+    "Pucallpa, Perú": {
+      "caserios_reales": 4408,
+      "focos": 207,
+      "sin_edificios_conocidos": 1,
+      "precision": 0.98,
+      "cobertura": 0.304
+    },
+    "Baringo, Kenia": {
+      "caserios_reales": 1278,
+      "focos": 2,
+      "sin_edificios_conocidos": 0,
+      "precision": 1.0,
+      "cobertura": 0.002
+    },
+    "Tamale, Ghana": {
+      "caserios_reales": 8759,
+      "focos": 294,
+      "sin_edificios_conocidos": 0,
+      "precision": 0.997,
+      "cobertura": 0.208
     }
   }
 }
