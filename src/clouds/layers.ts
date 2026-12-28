@@ -49,3 +49,14 @@ export interface CloudLayer {
   maxZoom: number
   bounds: Satellite['bounds']
 }
+
+/** Último instante publicado. GIBS responde periodos como "inicio/fin/PT10M". */
+export function latestTime(xml: string): string | null {
+  const domain = /<Domain>([^<]+)<\/Domain>/.exec(xml)?.[1]
+  if (!domain) return null
+  const ends = domain.split(',').map((period) => {
+    const parts = period.trim().split('/')
+    return parts[1] ?? parts[0]!
+  })
+  return ends.sort().at(-1) ?? null
+}
