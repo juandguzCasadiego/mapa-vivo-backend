@@ -29,7 +29,7 @@ Queda en `http://localhost:4000`.
 
 | Dato | Fuente | Frecuencia | Detalle |
 | --- | --- | --- | --- |
-| Aviones | adsb.fi | 5 segundos | Posición exacta |
+| Aviones | adsb.fi | 10 segundos | Posición exacta |
 | Nubes de América, Asia oriental y Oceanía | NASA GIBS (GOES-East, GOES-West, Himawari) | 10 minutos, con 20 a 60 de retraso | 1 a 2 km |
 | Nubes de Europa, África y Oriente Medio | EUMETSAT (Meteosat) | 10 minutos | 1 a 2 km |
 | Nubes de Asia central e Índico | EUMETSAT (Meteosat, infrarrojo) | 15 minutos | 3 km |
@@ -43,7 +43,7 @@ Ningún satélite público transmite video del suelo. Sentinel-2 es la imagen ab
 - La cuadrícula va de 80° S a 84° N, el alcance de UTM.
 - Se descartan escenas con más nubes que `MAX_CLOUD_COVER`. En zonas muy nubladas la última imagen útil puede tener semanas.
 - La primera carga de una zona tarda entre 3 y 12 segundos. Después sale de memoria.
-- adsb.fi es para uso personal no comercial y permite una consulta por segundo. Con muchas zonas activas, cada una se actualiza más lento.
+- adsb.fi es para uso personal no comercial y permite una consulta por segundo. Con muchas zonas activas, cada una se actualiza más lento. Si responde 429, la API espera entre 30 segundos y 5 minutos antes de volver a consultar y conserva el último lote.
 
 ## Publicar
 
