@@ -35,3 +35,16 @@ export function monthPrefixes(square: string, now: Date, count: number): string[
     return `sentinel-s2-l2a-cogs/${zone}/${square[2]}/${square.slice(3)}/${path}/`
   })
 }
+
+async function readScene(prefix: string): Promise<Scene> {
+  const id = prefix.split('/').at(-2)!
+  const item = await fetchJson<StacItem>(SOURCE, `${BUCKET}/${prefix}${id}.json`)
+  return {
+    id,
+    capturedAt: item.properties.datetime,
+    cloudCover: item.properties['eo:cloud_cover'] ?? 100,
+    satellite: item.properties.platform,
+    imageUrl: `${BUCKET}/${prefix}TCI.tif`,
+    footprint: item.geometry,
+  }
+}
