@@ -34,3 +34,63 @@ export function zoneFor(view: View): Zone {
   const lat = Math.round(view.lat / fit.step) * fit.step
   return { lon, lat, radiusNm: fit.radius, key: `${lon},${lat},${fit.radius}` }
 }
+
+interface Channel {
+  zone: Zone
+  listeners: Set<Send>
+  timer: NodeJS.Timeout | null
+  last: Message | null
+}
+
+/** Una sola consulta periódica por zona, repartida entre todos sus clientes. */
+export class AircraftHub {
+  private channels = new Map<string, Channel>()
+
+  constructor(
+    private readonly source: Source,
+    private readonly intervalMs: number,
+  ) {}
+
+  subscribe(view: View, send: Send): () => void {
+    const zone = zoneFor(view)
+    let channel = this.channels.get(zone.key)
+    if (!channel) {
+      if (this.channels.size >= MAX_ZONES) {
+        send({ type: 'error', message: 'Hay demasiadas zonas activas. Intenta de nuevo en un momento.' })
+        return () => {}
+      }
+      channel = { zone, listeners: new Set(), timer: null, last: null }
+      this.channels.set(zone.key, channel)
+      void this.poll(channel)
+    }
+    channel.listeners.add(send)
+    if (channel.last) send(channel.last)
+
+    const joined = channel
+    return () => {
+      joined.listeners.delete(send)
+      if (joined.listeners.size > 0) return
+      if (joined.timer) clearTimeout(joined.timer)
+      if (this.channels.get(zone.key) === joined) this.channels.delete(zone.key)
+    }
+  }
+
+  get activeZones(): number {
+    return this.channels.size
+  }
+
+  private async poll(channel: Channel): Promise<void> {
+    const { lon, lat, radiusNm } = channel.zone
+    let message: Message
+    try {
+      message = { type: 'aircraft', at: new Date().toISOString(), items: await this.source(lon, lat, radiusNm) }
+    } catch (error) {
+      message = { type: 'error', message: error instanceof Error ? error.message : String(error) }
+    }
+    channel.last = message
+    for (const send of channel.listeners) send(message)
+    // Puede haberse quedado sin clientes mientras llegaba la respuesta.
+    if (this.channels.get(channel.zone.key) !== channel) return
+    channel.timer = setTimeout(() => void this.poll(channel), this.intervalMs)
+  }
+}
