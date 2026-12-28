@@ -1,0 +1,40 @@
+{
+  "generado": "2026-12-28",
+  "zonas": 4,
+  "celdas": 70747,
+  "caserios_reales": 3300,
+  "focos": 316,
+  "focos_nuevos": 220,
+  "modelos": {
+    "Regresión logística": {
+      "precision": 0.117,
+      "cobertura": 0.262,
+      "f1": 0.161,
+      "precision_media": 0.281
+    },
+    "Bosque aleatorio": {
+      "precision": 0.187,
+      "cobertura": 0.219,
+      "f1": 0.202,
+      "precision_media": 0.39
+    },
+    "Árboles potenciados": {
+      "precision": 0.145,
+      "cobertura": 0.209,
+      "f1": 0.172,
+      "precision_media": 0.325
+    },
+    "Red convolucional": {
+      "precision": 0.293,
+      "cobertura": 0.358,
+      "f1": 0.323,
+      "precision_media": 0.616
+    },
+    "Acuerdo de 3 o más modelos": {
+      "precision": 0.196,
+      "cobertura": 0.195,
+      "f1": 0.195,
+      "precision_media": 0.136
+    }
+  }
+}
