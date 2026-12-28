@@ -45,6 +45,10 @@ Ningún satélite público transmite video del suelo. Sentinel-2 es la imagen ab
 - La primera carga de una zona tarda entre 3 y 12 segundos. Después sale de memoria.
 - adsb.fi es para uso personal no comercial y permite una consulta por segundo. Con muchas zonas activas, cada una se actualiza más lento.
 
+## Publicar
+
+`render.yaml` describe el servicio para [Render](https://render.com). En New > Blueprint se elige este repositorio y se confirma. El plan gratuito se apaga tras un rato sin visitas, así que la primera carga puede tardar cerca de un minuto. `CORS_ORIGINS` debe incluir la dirección del frontend.
+
 ## Organización
 
 ```
