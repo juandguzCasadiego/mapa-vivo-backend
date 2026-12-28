@@ -15,7 +15,7 @@ import { MAX_ZOOM, MIN_ZOOM, sentinelTile } from './sentinel/tile.js'
 
 const lon = { type: 'number', minimum: -180, maximum: 180 }
 const lat = { type: 'number', minimum: -90, maximum: 90 }
-const size = { type: 'integer', enum: [10, 100], default: 100 }
+const size = { type: 'integer', enum: [10, 50, 100], default: 50 }
 
 function parseView(raw: string): View | null {
   try {

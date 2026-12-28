@@ -39,7 +39,7 @@ describe('celdas', () => {
     ['Reikiavik', -21.9426, 64.1466],
   ]
   for (const [name, lon, lat] of places) {
-    for (const size of [100, 10] as const) {
+    for (const size of [100, 50, 10] as const) {
       it(`mide ${size} m por lado y contiene el punto en ${name}`, () => {
         const cell = cellAt(lon, lat, size)
         expect(meters(cell.polygon[0]!, cell.polygon[1]!) / size).toBeCloseTo(1, 1)
@@ -49,6 +49,14 @@ describe('celdas', () => {
       })
     }
   }
+  it('la hectárea se divide en cuatro celdas de 50 m con código propio', () => {
+    const big = cellAt(-74.0721, 4.711, 100)
+    const ids = [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]].map(([dx, dy]) => {
+      const [sw, , ne] = big.polygon as [LonLat, LonLat, LonLat]
+      return cellAt(sw[0] + (ne[0] - sw[0]) * dx!, sw[1] + (ne[1] - sw[1]) * dy!, 50).id
+    })
+    expect(ids).toEqual(['SO', 'SE', 'NO', 'NE'].map((q) => `${big.id}-${q}`))
+  })
   it('la hectárea contiene a su celda de 100 m²', () => {
     const big = cellAt(-74.0721, 4.711, 100).id
     const small = cellAt(-74.0721, 4.711, 10).id
