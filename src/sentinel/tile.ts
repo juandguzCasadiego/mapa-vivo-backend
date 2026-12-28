@@ -1,9 +1,10 @@
+import { setImmediate as nextTurn } from 'node:timers/promises'
 import { LRUCache } from 'lru-cache'
 import sharp from 'sharp'
 import { contains } from '../geo/polygon.js'
 import { RecentFirstQueue } from '../lib/queue.js'
 import { MAX_LAT, MIN_LAT, squareAt, toUtm, zoneOfSquare, type LonLat, type UtmZone } from '../geo/utm.js'
-import { isHidden } from './clouds.js'
+import { hiddenMask } from './clouds.js'
 import { openRaster, readWindow, type PixelWindow, type Raster } from './raster.js'
 import { recentScenes, type Scene } from './scenes.js'
 import { sharpenWindow } from './sharpen.js'
@@ -127,6 +128,16 @@ export function projectTile(zone: UtmZone, z: number, x: number, y: number): Flo
   return points
 }
 
+/** Píxeles que se pintan antes de ceder el turno a otras peticiones. */
+const PIXELS_PER_TURN = SIZE * 64
+
+function isMarked({ raster, window }: { raster: Raster; window: PixelWindow }, easting: number, northing: number): boolean {
+  const column = Math.floor((easting - raster.west) / window.resolution) - window.left
+  const row = Math.floor((raster.north - northing) / window.resolution) - window.top
+  if (column < 0 || row < 0 || column >= window.width || row >= window.height) return false
+  return window.data[row * window.width + column] === 1
+}
+
 /** Bajo este porcentaje no vale la pena descargar el mapa de nubes. */
 const CLEAR_SCENE = 1
 
@@ -155,7 +166,7 @@ async function paint(scene: Scene, points: Float64Array, out: Uint8Array, covere
     if (scene.cloudCover < CLEAR_SCENE) return null
     const raster = await openRaster(scene.maskUrl)
     const window = await readWindow(raster, box, Math.max(20, resolution))
-    return window && { raster, window }
+    return window && { raster, window: hiddenMask(window) }
   }
   const [raster, mask] = await Promise.all([
     openRaster(scene.imageUrl),
@@ -166,11 +177,12 @@ async function paint(scene: Scene, points: Float64Array, out: Uint8Array, covere
   if (!found) return
   const source = sharpenWindow(found)
   for (let i = 0; i < SIZE * SIZE; i++) {
+    if (i % PIXELS_PER_TURN === 0) await nextTurn()
     const at = i * 4
     if (out[at + 3] !== 0) continue
     const e = points[i * 2]!
     const n = points[i * 2 + 1]!
-    if (!mask || !isHidden(mask.window, mask.raster, e, n)) copyPixel(source, raster, e, n, out, at)
+    if (!mask || !isMarked(mask, e, n)) copyPixel(source, raster, e, n, out, at)
     else if (covered[at + 3] === 0) copyPixel(source, raster, e, n, covered, at)
   }
 }
