@@ -9,6 +9,7 @@ import { cellAt, type CellSize } from './geo/cell.js'
 import { GridTooDenseError, gridLines, type Bounds } from './geo/grid.js'
 import { OutOfRangeError } from './geo/utm.js'
 import { UpstreamError } from './lib/http.js'
+import { AbandonedError } from './lib/queue.js'
 import { latestSceneAt } from './sentinel/latest.js'
 import { MAX_ZOOM, MIN_ZOOM, sentinelTile } from './sentinel/tile.js'
 
@@ -43,6 +44,7 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
     if (error instanceof OutOfRangeError || error instanceof GridTooDenseError) {
       return reply.code(422).send({ message: error.message })
     }
+    if (error instanceof AbandonedError) return reply.code(503).send({ message: error.message })
     if (error instanceof UpstreamError) {
       request.log.warn(error)
       return reply.code(502).send({ message: error.message })
@@ -98,7 +100,7 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
     async (request, reply) => {
       const { z, x, y } = request.params
       if (x >= 2 ** z || y >= 2 ** z) return reply.code(404).send({ message: 'La tesela no existe' })
-      const image = await sentinelTile(z, x, y, config.maxCloudCover)
+      const image = await sentinelTile(z, x, y, config.maxCloudCover, () => !request.raw.socket.destroyed && !reply.raw.closed)
       return reply.type('image/webp').header('cache-control', 'public, max-age=1800').send(image)
     },
   )

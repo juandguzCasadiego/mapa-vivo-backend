@@ -21,8 +21,11 @@ export interface PixelWindow {
   resolution: number
 }
 
+// Cada archivo guarda hasta 2 MB de lo descargado. El valor normal es 6 MB.
+const SOURCE_OPTIONS = { maxRanges: 0, cacheSize: 32 }
+
 async function open(url: string): Promise<Raster> {
-  const tiff: GeoTIFF = await fromUrl(url)
+  const tiff: GeoTIFF = await fromUrl(url, SOURCE_OPTIONS)
   const base = await tiff.getImage(0)
   const [west, north] = base.getOrigin() as [number, number]
   const extent = base.getWidth() * Math.abs(base.getResolution()[0]!)
@@ -39,7 +42,7 @@ async function open(url: string): Promise<Raster> {
   }
 }
 
-const cache = new LRUCache<string, Promise<Raster>>({ max: 60, ttl: 60 * 60_000 })
+const cache = new LRUCache<string, Promise<Raster>>({ max: 24, ttl: 60 * 60_000 })
 
 export function openRaster(url: string): Promise<Raster> {
   let found = cache.get(url)
@@ -53,10 +56,40 @@ export function openRaster(url: string): Promise<Raster> {
   return found
 }
 
+interface Block {
+  data: Uint8Array
+  width: number
+}
+
+// Descomprimir un bloque es lo más caro y sirve para muchas teselas vecinas.
+// Cada bloque RGB ocupa 3 MB.
+const blocks = new LRUCache<string, Promise<Block>>({ max: 24 })
+const imageIds = new WeakMap<GeoTIFFImage, number>()
+let lastImageId = 0
+
+function readBlock(image: GeoTIFFImage, column: number, row: number): Promise<Block> {
+  let id = imageIds.get(image)
+  if (id === undefined) imageIds.set(image, (id = ++lastImageId))
+  const key = `${id}/${column}/${row}`
+  let found = blocks.get(key)
+  if (!found) {
+    const left = column * image.getTileWidth()
+    const top = row * image.getTileHeight()
+    const right = Math.min(image.getWidth(), left + image.getTileWidth())
+    const bottom = Math.min(image.getHeight(), top + image.getTileHeight())
+    found = image
+      .readRasters({ window: [left, top, right, bottom], interleave: true })
+      .then((data) => ({ data: data as unknown as Uint8Array, width: right - left }))
+    blocks.set(key, found)
+    found.catch(() => blocks.delete(key))
+  }
+  return found
+}
+
 // Vecinos extra que necesitan el realce y la interpolación en el borde.
 const MARGIN = 3
 
-/** Lee los píxeles RGB que cubren el rectángulo UTM. Devuelve null si cae fuera. */
+/** Lee los píxeles que cubren el rectángulo UTM. Devuelve null si cae fuera. */
 export async function readWindow(
   raster: Raster,
   box: { west: number; south: number; east: number; north: number },
@@ -71,13 +104,23 @@ export async function readWindow(
   const bottom = Math.min(image.getHeight(), Math.ceil((raster.north - box.south) / resolution) + MARGIN)
   if (right <= left || bottom <= top) return null
 
-  const data = await image.readRasters({ window: [left, top, right, bottom], interleave: true })
-  return {
-    data: data as unknown as Uint8Array,
-    left,
-    top,
-    width: right - left,
-    height: bottom - top,
-    resolution,
+  const bands = image.getSamplesPerPixel()
+  const width = right - left
+  const data = new Uint8Array(width * (bottom - top) * bands)
+  const blockWidth = image.getTileWidth()
+  const blockHeight = image.getTileHeight()
+  for (let row = Math.floor(top / blockHeight); row * blockHeight < bottom; row++) {
+    for (let column = Math.floor(left / blockWidth); column * blockWidth < right; column++) {
+      const block = await readBlock(image, column, row)
+      const blockLeft = column * blockWidth
+      const blockTop = row * blockHeight
+      const from = Math.max(left, blockLeft)
+      const to = Math.min(right, blockLeft + block.width)
+      for (let y = Math.max(top, blockTop); y < Math.min(bottom, blockTop + blockHeight); y++) {
+        const start = ((y - blockTop) * block.width + from - blockLeft) * bands
+        data.set(block.data.subarray(start, start + (to - from) * bands), ((y - top) * width + from - left) * bands)
+      }
+    }
   }
+  return { data, left, top, width, height: bottom - top, resolution }
 }
