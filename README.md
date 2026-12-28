@@ -41,8 +41,8 @@ Ningún satélite público transmite video del suelo. Sentinel-2 es la imagen ab
 
 - Las nubes llegan hasta los 68° de latitud. Más cerca de los polos la imagen geoestacionaria sale deformada.
 - La cuadrícula va de 80° S a 84° N, el alcance de UTM.
-- Se descartan escenas con más nubes que `MAX_CLOUD_COVER`. En zonas muy nubladas la última imagen útil puede tener semanas.
-- Lo que tapan las nubes o sus sombras se completa con hasta tres pasadas anteriores. Por eso una misma vista puede mezclar fechas.
+- Se descartan escenas con más nubes que `MAX_CLOUD_COVER`. Entre las demás se elige, para cada tesela, la más nueva que esté despejada justo ahí.
+- En zonas muy nubladas ninguna pasada reciente está limpia y se muestra la menos tapada. Dos teselas vecinas pueden tener fechas distintas.
 - Se dibujan dos teselas a la vez, primero las más recientes, para no agotar servidores pequeños.
 - La primera carga de una zona tarda entre 3 y 12 segundos. Después sale de memoria.
 - adsb.fi es para uso personal no comercial y permite una consulta por segundo. Con muchas zonas activas, cada una se actualiza más lento. Si responde 429, la API espera entre 30 segundos y 5 minutos antes de volver a consultar y conserva el último lote.
