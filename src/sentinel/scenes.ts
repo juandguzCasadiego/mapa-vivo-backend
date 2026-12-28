@@ -14,6 +14,8 @@ export interface Scene {
   cloudCover: number
   satellite: string
   imageUrl: string
+  /** Clasificación de cada píxel, con nubes y sombras. */
+  maskUrl: string
   /** Zona con datos. Muchas pasadas cubren solo una franja del cuadrado. */
   footprint: Footprint
 }
@@ -45,6 +47,7 @@ async function readScene(prefix: string): Promise<Scene> {
     cloudCover: item.properties['eo:cloud_cover'] ?? 100,
     satellite: item.properties.platform,
     imageUrl: `${BUCKET}/${prefix}TCI.tif`,
+    maskUrl: `${BUCKET}/${prefix}SCL.tif`,
     footprint: item.geometry,
   }
 }
