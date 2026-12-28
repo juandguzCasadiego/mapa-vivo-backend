@@ -15,3 +15,12 @@ export async function fetchText(source: string, url: string, timeoutMs = 15_000)
   if (!response.ok) throw new UpstreamError(source, `HTTP ${response.status}`)
   return response.text()
 }
+
+export async function fetchJson<T>(source: string, url: string, timeoutMs?: number): Promise<T> {
+  const text = await fetchText(source, url, timeoutMs)
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    throw new UpstreamError(source, 'la respuesta no es JSON')
+  }
+}
