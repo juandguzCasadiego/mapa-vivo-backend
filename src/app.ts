@@ -66,6 +66,28 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
     (request) => gridLines(request.query, request.query.size),
   )
 
+  app.get<{ Params: { z: number; x: number; y: number } }>(
+    '/api/sentinel/:z/:x/:y',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          properties: {
+            z: { type: 'integer', minimum: MIN_ZOOM, maximum: MAX_ZOOM },
+            x: { type: 'integer', minimum: 0 },
+            y: { type: 'integer', minimum: 0 },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { z, x, y } = request.params
+      if (x >= 2 ** z || y >= 2 ** z) return reply.code(404).send({ message: 'La tesela no existe' })
+      const image = await sentinelTile(z, x, y, config.maxCloudCover)
+      return reply.type('image/webp').header('cache-control', 'public, max-age=1800').send(image)
+    },
+  )
+
 
   return app
 }
