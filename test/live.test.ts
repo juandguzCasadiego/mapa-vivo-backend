@@ -15,3 +15,22 @@ describe('nubes', () => {
     expect(latestTime('<Domain></Domain>')).toBeNull()
   })
 })
+
+describe('aviones', () => {
+  it('convierte unidades y descarta los que no tienen posición reciente', () => {
+    const parsed = parseAircraft([
+      { hex: 'a', flight: 'AVA123  ', t: 'A320', lat: 4, lon: -74, alt_baro: 10000, gs: 100, track: 90, seen_pos: 1 },
+      { hex: 'b', lat: 4, lon: -74, alt_baro: 'ground' },
+      { hex: 'c' },
+      { hex: 'd', lat: 1, lon: 1, seen_pos: 300 },
+    ])
+    expect(parsed.map((a) => a.id)).toEqual(['a', 'b'])
+    expect(parsed[0]).toMatchObject({ callsign: 'AVA123', altitude: 3048, speed: 185 })
+    expect(parsed[1]).toMatchObject({ altitude: 0, callsign: null })
+  })
+
+  it('agrupa vistas cercanas en la misma zona', () => {
+    expect(zoneFor({ lon: -74.05, lat: 4.7, radiusNm: 20 }).key).toBe(zoneFor({ lon: -74.1, lat: 4.75, radiusNm: 22 }).key)
+    expect(zoneFor({ lon: 0, lat: 0, radiusNm: 9000 }).radiusNm).toBe(250)
+  })
+})
