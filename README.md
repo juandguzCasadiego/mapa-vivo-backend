@@ -30,14 +30,16 @@ Queda en `http://localhost:4000`.
 | Dato | Fuente | Frecuencia | Detalle |
 | --- | --- | --- | --- |
 | Aviones | adsb.fi | 5 segundos | Posición exacta |
-| Nubes | NASA GIBS (GOES-East, GOES-West, Himawari) | 10 minutos, con 20 a 60 de retraso | 1 a 2 km |
+| Nubes de América, Asia oriental y Oceanía | NASA GIBS (GOES-East, GOES-West, Himawari) | 10 minutos, con 20 a 60 de retraso | 1 a 2 km |
+| Nubes de Europa, África y Oriente Medio | EUMETSAT (Meteosat) | 10 minutos | 1 a 2 km |
+| Nubes de Asia central e Índico | EUMETSAT (Meteosat, infrarrojo) | 15 minutos | 3 km |
 | Suelo | Sentinel-2 en AWS | Cada 3 a 5 días según el lugar | 10 m |
 
-Ningún satélite público transmite video del suelo. Sentinel-2 es la imagen abierta más reciente a esta escala, y su píxel mide justo 100 m².
+Ningún satélite público transmite video del suelo. Sentinel-2 es la imagen abierta más reciente a esta escala, y su píxel mide justo 100 m². Las teselas se interpolan y se realzan para que se vean mejor, pero no contienen más detalle que ese.
 
 ## Límites
 
-- Europa, África y Oriente Medio no tienen capa de nubes: GIBS no publica Meteosat.
+- Las nubes llegan hasta los 68° de latitud. Más cerca de los polos la imagen geoestacionaria sale deformada.
 - La cuadrícula va de 80° S a 84° N, el alcance de UTM.
 - Se descartan escenas con más nubes que `MAX_CLOUD_COVER`. En zonas muy nubladas la última imagen útil puede tener semanas.
 - La primera carga de una zona tarda entre 3 y 12 segundos. Después sale de memoria.
