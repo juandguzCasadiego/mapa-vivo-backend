@@ -60,3 +60,18 @@ export function latestTime(xml: string): string | null {
   })
   return ends.sort().at(-1) ?? null
 }
+
+async function readLayer(satellite: Satellite): Promise<CloudLayer> {
+  const since = new Date(Date.now() - 24 * 3_600_000).toISOString().slice(0, 19) + 'Z'
+  const domain = `${GIBS}/1.0.0/${satellite.layer}/default/${satellite.matrixSet}/all/${since}--.xml`
+  const capturedAt = latestTime(await fetchText(SOURCE, domain))
+  if (!capturedAt) throw new UpstreamError(SOURCE, `${satellite.name} no tiene imágenes de las últimas 24 horas`)
+  return {
+    id: satellite.id,
+    name: satellite.name,
+    capturedAt,
+    tiles: `${GIBS}/${satellite.layer}/default/${capturedAt}/${satellite.matrixSet}/{z}/{y}/{x}.png`,
+    maxZoom: satellite.maxZoom,
+    bounds: satellite.bounds,
+  }
+}
