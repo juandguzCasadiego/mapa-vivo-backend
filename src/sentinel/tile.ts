@@ -67,3 +67,28 @@ async function paint(scene: Scene, points: [number, number][], out: Uint8Array):
     copyPixel(source, raster, points[i]![0], points[i]![1], out, i * 4)
   }
 }
+
+function hasGaps(out: Uint8Array): boolean {
+  for (let i = 3; i < out.length; i += 4) if (out[i] === 0) return true
+  return false
+}
+
+async function render(z: number, x: number, y: number, maxCloudCover: number): Promise<Buffer> {
+  const out = new Uint8Array(SIZE * SIZE * 4)
+  const samples = samplesOfTile(z, x, y)
+  for (const square of new Set(samples.map(([lon, lat]) => squareAt(lon, lat)))) {
+    if (!hasGaps(out)) break
+    const zone = zoneOfSquare(square)
+    const points = Array.from({ length: SIZE * SIZE }, (_, i) => {
+      const [lon, lat] = pixelToLonLat(z, x + ((i % SIZE) + 0.5) / SIZE, y + (Math.floor(i / SIZE) + 0.5) / SIZE)
+      return toUtm(zone, lon, lat)
+    })
+    const scenes = await recentScenes(square, maxCloudCover)
+    const useful = scenes.filter((scene) => samples.some((point) => contains(scene.footprint, point)))
+    for (const scene of useful.slice(0, SCENES_PER_SQUARE)) {
+      await paint(scene, points, out)
+      if (!hasGaps(out)) break
+    }
+  }
+  return sharp(out, { raw: { width: SIZE, height: SIZE, channels: 4 } }).webp({ quality: 88 }).toBuffer()
+}
