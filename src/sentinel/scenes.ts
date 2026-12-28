@@ -74,7 +74,8 @@ export function scenePrefix(id: string): string | null {
 export function searchUrl(square: string, maxCloudCover: number, now: Date): string {
   const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - MONTHS_BACK, now.getUTCDate()))
   const query = {
-    'grid:code': { eq: `MGRS-${square}` },
+    // El catálogo escribe las zonas 1 a 9 sin cero inicial.
+    'grid:code': { eq: `MGRS-${Number(square.slice(0, 2))}${square.slice(2)}` },
     'eo:cloud_cover': { lte: maxCloudCover },
   }
   const params = new URLSearchParams({
@@ -98,9 +99,18 @@ async function searchCatalog(square: string, maxCloudCover: number): Promise<Sce
   })
 }
 
+/** Una pasada reprocesada aparece varias veces. Deja una por satélite, zona con datos y momento. */
+export function withoutRepeats<T extends Pick<Scene, 'capturedAt' | 'satellite' | 'footprint'>>(scenes: T[]): T[] {
+  const seen = new Set<string>()
+  return scenes.filter(({ capturedAt, satellite, footprint }) => {
+    const key = `${satellite}/${capturedAt.slice(0, 16)}/${JSON.stringify(footprint)}`
+    return seen.has(key) ? false : seen.add(key)
+  })
+}
+
 async function findScenes(square: string, maxCloudCover: number): Promise<Scene[]> {
   const scenes = await searchCatalog(square, maxCloudCover).catch(() => listArchive(square, maxCloudCover))
-  return scenes.sort((a, b) => b.capturedAt.localeCompare(a.capturedAt))
+  return withoutRepeats(scenes.sort((a, b) => b.capturedAt.localeCompare(a.capturedAt)))
 }
 
 async function listArchive(square: string, maxCloudCover: number): Promise<Scene[]> {

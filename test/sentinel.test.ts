@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toUtm, zoneAt } from '../src/geo/utm.js'
-import { monthPrefixes, parsePrefixes, scenePrefix, searchUrl } from '../src/sentinel/scenes.js'
+import { monthPrefixes, parsePrefixes, scenePrefix, searchUrl, withoutRepeats } from '../src/sentinel/scenes.js'
 import { copyPixel, cubicWeights, pixelToLonLat, projectTile } from '../src/sentinel/tile.js'
 
 describe('búsqueda de escenas', () => {
@@ -10,6 +10,12 @@ describe('búsqueda de escenas', () => {
       'sentinel-s2-l2a-cogs/4/Q/FJ/2025/12/',
     ])
   })
+  it('quita la misma pasada reprocesada pero no otra franja', () => {
+    const area = (x: number) => ({ type: 'Polygon' as const, coordinates: [[[x, 0], [1, 0], [1, 1], [x, 0]]] as [number, number][][] })
+    const scene = (capturedAt: string, x = 0) => ({ capturedAt, satellite: 'sentinel-2a', footprint: area(x) })
+    const list = [scene('2026-12-25T15:31:10Z'), scene('2026-12-25T15:31:12Z'), scene('2026-12-25T15:31:12Z', 0.5), scene('2026-12-20T15:31:10Z')]
+    expect(withoutRepeats(list)).toEqual([list[0], list[2], list[3]])
+  })
   it('deduce la dirección de una escena', () => {
     expect(scenePrefix('S2B_18NTM_20261221_0_L2A')).toBe('sentinel-s2-l2a-cogs/18/N/TM/2026/12/S2B_18NTM_20261221_0_L2A/')
     expect(scenePrefix('S2A_4QFJ_20260105_1_L2A')).toBe('sentinel-s2-l2a-cogs/4/Q/FJ/2026/1/S2A_4QFJ_20260105_1_L2A/')
@@ -18,6 +24,7 @@ describe('búsqueda de escenas', () => {
   it('consulta el catálogo por cuadrado, nubosidad y fecha', () => {
     const params = new URL(searchUrl('18NTM', 40, new Date('2026-12-28T12:00:00Z'))).searchParams
     expect(JSON.parse(params.get('query')!)).toEqual({ 'grid:code': { eq: 'MGRS-18NTM' }, 'eo:cloud_cover': { lte: 40 } })
+    expect(searchUrl('04QFJ', 40, new Date())).toContain('MGRS-4QFJ')
     expect(params.get('datetime')).toBe('2026-06-28T00:00:00Z/..')
   })
   it('lee las carpetas del listado de S3', () => {
