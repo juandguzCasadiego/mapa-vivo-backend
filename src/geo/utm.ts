@@ -40,3 +40,23 @@ export function zoneAt(lon: number, lat: number): UtmZone {
 export function zoneOfSquare(square: string): UtmZone {
   return { number: Number(square.slice(0, 2)), south: square.charAt(2) < 'N' }
 }
+
+const converters = new Map<string, proj4.Converter>()
+
+function converter(zone: UtmZone): proj4.Converter {
+  const key = `${zone.number}${zone.south ? 'S' : 'N'}`
+  let found = converters.get(key)
+  if (!found) {
+    found = proj4('WGS84', `+proj=utm +zone=${zone.number} ${zone.south ? '+south ' : ''}+datum=WGS84 +units=m +no_defs`)
+    converters.set(key, found)
+  }
+  return found
+}
+
+export function toUtm(zone: UtmZone, lon: number, lat: number): [easting: number, northing: number] {
+  return converter(zone).forward([lon, lat]) as [number, number]
+}
+
+export function fromUtm(zone: UtmZone, easting: number, northing: number): LonLat {
+  return converter(zone).inverse([easting, northing]) as LonLat
+}
