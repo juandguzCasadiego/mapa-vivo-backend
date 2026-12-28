@@ -1,14 +1,17 @@
 import { LRUCache } from 'lru-cache'
 import sharp from 'sharp'
 import { contains } from '../geo/polygon.js'
-import { MAX_LAT, MIN_LAT, squareAt, toUtm, zoneOfSquare, type LonLat } from '../geo/utm.js'
+import { MAX_LAT, MIN_LAT, squareAt, toUtm, zoneOfSquare, type LonLat, type UtmZone } from '../geo/utm.js'
 import { openRaster, readWindow, type PixelWindow, type Raster } from './raster.js'
 import { recentScenes, type Scene } from './scenes.js'
 import { sharpenWindow } from './sharpen.js'
 
 export const MIN_ZOOM = 11
 export const MAX_ZOOM = 15
-const SIZE = 256
+/** El doble de lo habitual, para que se vean nítidas en pantallas densas. */
+const SIZE = 512
+/** Cada cuántos píxeles se proyecta de forma exacta. Entre ellos se interpola. */
+const STEP = 32
 const SCENES_PER_SQUARE = 4
 
 export function pixelToLonLat(z: number, x: number, y: number): LonLat {
@@ -93,12 +96,43 @@ function samplesOfTile(z: number, x: number, y: number): LonLat[] {
     .filter(([, lat]) => lat >= MIN_LAT && lat < MAX_LAT)
 }
 
-async function paint(scene: Scene, points: [number, number][], out: Uint8Array): Promise<void> {
+/** Coordenadas UTM del centro de cada píxel de la tesela, en pares este y norte. */
+export function projectTile(zone: UtmZone, z: number, x: number, y: number): Float64Array {
+  const nodes = SIZE / STEP + 1
+  const exact = Array.from({ length: nodes * nodes }, (_, i) => {
+    const [lon, lat] = pixelToLonLat(z, x + (i % nodes) / (nodes - 1), y + Math.floor(i / nodes) / (nodes - 1))
+    return toUtm(zone, lon, lat)
+  })
+  const points = new Float64Array(SIZE * SIZE * 2)
+  for (let row = 0; row < SIZE; row++) {
+    const v = (row + 0.5) / STEP
+    const j = Math.floor(v)
+    for (let column = 0; column < SIZE; column++) {
+      const u = (column + 0.5) / STEP
+      const i = Math.floor(u)
+      const a = exact[j * nodes + i]!
+      const b = exact[j * nodes + i + 1]!
+      const c = exact[(j + 1) * nodes + i]!
+      const d = exact[(j + 1) * nodes + i + 1]!
+      const at = (row * SIZE + column) * 2
+      for (const axis of [0, 1] as const) {
+        const upper = a[axis] + (b[axis] - a[axis]) * (u - i)
+        const lower = c[axis] + (d[axis] - c[axis]) * (u - i)
+        points[at + axis] = upper + (lower - upper) * (v - j)
+      }
+    }
+  }
+  return points
+}
+
+async function paint(scene: Scene, points: Float64Array, out: Uint8Array): Promise<void> {
   let west = Infinity
   let south = Infinity
   let east = -Infinity
   let north = -Infinity
-  for (const [e, n] of points) {
+  for (let i = 0; i < points.length; i += 2) {
+    const e = points[i]!
+    const n = points[i + 1]!
     west = Math.min(west, e)
     east = Math.max(east, e)
     south = Math.min(south, n)
@@ -108,9 +142,9 @@ async function paint(scene: Scene, points: [number, number][], out: Uint8Array):
   const found = await readWindow(raster, { west, south, east, north }, (north - south) / SIZE)
   if (!found) return
   const source = sharpenWindow(found)
-  for (let i = 0; i < points.length; i++) {
+  for (let i = 0; i < SIZE * SIZE; i++) {
     if (out[i * 4 + 3] !== 0) continue
-    copyPixel(source, raster, points[i]![0], points[i]![1], out, i * 4)
+    copyPixel(source, raster, points[i * 2]!, points[i * 2 + 1]!, out, i * 4)
   }
 }
 
@@ -124,11 +158,7 @@ async function render(z: number, x: number, y: number, maxCloudCover: number): P
   const samples = samplesOfTile(z, x, y)
   for (const square of new Set(samples.map(([lon, lat]) => squareAt(lon, lat)))) {
     if (!hasGaps(out)) break
-    const zone = zoneOfSquare(square)
-    const points = Array.from({ length: SIZE * SIZE }, (_, i) => {
-      const [lon, lat] = pixelToLonLat(z, x + ((i % SIZE) + 0.5) / SIZE, y + (Math.floor(i / SIZE) + 0.5) / SIZE)
-      return toUtm(zone, lon, lat)
-    })
+    const points = projectTile(zoneOfSquare(square), z, x, y)
     const scenes = await recentScenes(square, maxCloudCover)
     const useful = scenes.filter((scene) => samples.some((point) => contains(scene.footprint, point)))
     for (const scene of useful.slice(0, SCENES_PER_SQUARE)) {
@@ -136,10 +166,10 @@ async function render(z: number, x: number, y: number, maxCloudCover: number): P
       if (!hasGaps(out)) break
     }
   }
-  return sharp(out, { raw: { width: SIZE, height: SIZE, channels: 4 } }).webp({ quality: 88 }).toBuffer()
+  return sharp(out, { raw: { width: SIZE, height: SIZE, channels: 4 } }).webp({ quality: 92 }).toBuffer()
 }
 
-const cache = new LRUCache<string, Promise<Buffer>>({ max: 2000, ttl: 30 * 60_000 })
+const cache = new LRUCache<string, Promise<Buffer>>({ max: 600, ttl: 30 * 60_000 })
 
 /** Tesela con la pasada más reciente. Los huecos se llenan con pasadas anteriores. */
 export function sentinelTile(z: number, x: number, y: number, maxCloudCover: number): Promise<Buffer> {
