@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 240
     env:
       # Vacío para analizar todas las zonas.
-      ZONAS: '4'
+      ZONAS: ''
       GDAL_DISABLE_READDIR_ON_OPEN: EMPTY_DIR
       GDAL_HTTP_MAX_RETRY: '4'
       GDAL_HTTP_RETRY_DELAY: '2'
