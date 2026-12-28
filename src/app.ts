@@ -16,6 +16,21 @@ const lon = { type: 'number', minimum: -180, maximum: 180 }
 const lat = { type: 'number', minimum: -90, maximum: 90 }
 const size = { type: 'integer', enum: [10, 100], default: 100 }
 
+function parseView(raw: string): View | null {
+  try {
+    const value = JSON.parse(raw) as Partial<View>
+    const ok =
+      Number.isFinite(value.lon) &&
+      Number.isFinite(value.lat) &&
+      Number.isFinite(value.radiusNm) &&
+      Math.abs(value.lon!) <= 180 &&
+      Math.abs(value.lat!) <= 90 &&
+      value.radiusNm! > 0
+    return ok ? { lon: value.lon!, lat: value.lat!, radiusNm: value.radiusNm! } : null
+  } catch {
+    return null
+  }
+}
 
 export async function buildApp(options: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: options.logger ?? false })
@@ -88,6 +103,21 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
     },
   )
 
+  app.get('/api/aircraft', { websocket: true }, (socket) => {
+    let leave = () => {}
+    socket.on('message', (raw) => {
+      const view = parseView(raw.toString())
+      if (!view) {
+        socket.send(JSON.stringify({ type: 'error', message: 'La vista enviada no es válida' }))
+        return
+      }
+      leave()
+      leave = hub.subscribe(view, (message) => {
+        if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message))
+      })
+    })
+    socket.on('close', () => leave())
+  })
 
   return app
 }
