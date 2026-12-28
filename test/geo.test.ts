@@ -67,3 +67,17 @@ describe('cuadrícula', () => {
     expect(() => gridLines({ west: -79, south: -4, east: -67, north: 12 }, 100)).toThrow(GridTooDenseError)
   })
 })
+
+describe('huella de una escena', () => {
+  const ring = (a: number, b: number): LonLat[] => [[a, a], [b, a], [b, b], [a, b], [a, a]]
+  it('distingue dentro, fuera y huecos', () => {
+    const footprint = { type: 'Polygon' as const, coordinates: [ring(0, 10), ring(4, 6)] }
+    expect(contains(footprint, [2, 2])).toBe(true)
+    expect(contains(footprint, [5, 5])).toBe(false)
+    expect(contains(footprint, [11, 2])).toBe(false)
+  })
+  it('acepta huellas de varias partes', () => {
+    const footprint = { type: 'MultiPolygon' as const, coordinates: [[ring(0, 1)], [ring(5, 6)]] }
+    expect(contains(footprint, [5.5, 5.5])).toBe(true)
+  })
+})
