@@ -1,4 +1,5 @@
-import { fetchJson } from '../lib/http.js'
+import { Cooldown } from '../lib/cooldown.js'
+import { fetchJson, RateLimitError } from '../lib/http.js'
 import { createThrottle } from '../lib/throttle.js'
 
 export interface Aircraft {
@@ -28,6 +29,7 @@ export interface RawAircraft {
   seen_pos?: number | null
 }
 
+const SOURCE = 'adsb.fi'
 const MAX_AGE_SECONDS = 60
 
 export function parseAircraft(raw: RawAircraft[]): Aircraft[] {
@@ -54,9 +56,25 @@ export function parseAircraft(raw: RawAircraft[]): Aircraft[] {
 
 // adsb.fi permite una consulta por segundo. El margen evita rozar el límite.
 const throttle = createThrottle(1_200)
+// Los rechazos también cuentan para el límite, así que insistir alarga el bloqueo.
+const cooldown = new Cooldown(30_000, 5 * 60_000)
+
+/** Consulta solo si no hay una pausa activa. Se revisa al salir de la cola. */
+async function query(url: string): Promise<{ ac?: RawAircraft[] }> {
+  if (cooldown.remainingMs > 0) throw new RateLimitError(SOURCE, cooldown.remainingMs)
+  try {
+    const body = await fetchJson<{ ac?: RawAircraft[] }>(SOURCE, url, 10_000)
+    cooldown.reset()
+    return body
+  } catch (error) {
+    if (!(error instanceof RateLimitError)) throw error
+    cooldown.start(error.retryInMs)
+    throw new RateLimitError(SOURCE, cooldown.remainingMs)
+  }
+}
 
 export async function aircraftNear(lon: number, lat: number, radiusNm: number): Promise<Aircraft[]> {
   const url = `https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/${radiusNm}`
-  const body = await throttle(() => fetchJson<{ ac?: RawAircraft[] }>('adsb.fi', url, 10_000))
+  const body = cooldown.remainingMs > 0 ? await query(url) : await throttle(() => query(url))
   return parseAircraft(body.ac ?? [])
 }

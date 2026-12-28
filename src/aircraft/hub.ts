@@ -1,3 +1,4 @@
+import { RateLimitError } from '../lib/http.js'
 import type { Aircraft } from './client.js'
 
 export interface View {
@@ -11,7 +12,7 @@ export interface Zone extends View {
 }
 
 export type Message =
-  | { type: 'aircraft'; at: string; items: Aircraft[] }
+  | { type: 'aircraft'; at: string; ageMs: number; items: Aircraft[] }
   | { type: 'error'; message: string }
 
 type Send = (message: Message) => void
@@ -39,7 +40,14 @@ interface Channel {
   zone: Zone
   listeners: Set<Send>
   timer: NodeJS.Timeout | null
-  last: Message | null
+  /** Último lote bueno. Se conserva aunque las consultas siguientes fallen. */
+  batch: { time: number; items: Aircraft[] } | null
+  error: string | null
+}
+
+/** La antigüedad permite a quien llega tarde saber que el lote no es nuevo. */
+function batchMessage({ time, items }: { time: number; items: Aircraft[] }): Message {
+  return { type: 'aircraft', at: new Date(time).toISOString(), ageMs: Date.now() - time, items }
 }
 
 /** Una sola consulta periódica por zona, repartida entre todos sus clientes. */
@@ -59,12 +67,13 @@ export class AircraftHub {
         send({ type: 'error', message: 'Hay demasiadas zonas activas. Intenta de nuevo en un momento.' })
         return () => {}
       }
-      channel = { zone, listeners: new Set(), timer: null, last: null }
+      channel = { zone, listeners: new Set(), timer: null, batch: null, error: null }
       this.channels.set(zone.key, channel)
       void this.poll(channel)
     }
     channel.listeners.add(send)
-    if (channel.last) send(channel.last)
+    if (channel.batch) send(batchMessage(channel.batch))
+    if (channel.error) send({ type: 'error', message: channel.error })
 
     const joined = channel
     return () => {
@@ -82,15 +91,19 @@ export class AircraftHub {
   private async poll(channel: Channel): Promise<void> {
     const { lon, lat, radiusNm } = channel.zone
     let message: Message
+    let wait = this.intervalMs
     try {
-      message = { type: 'aircraft', at: new Date().toISOString(), items: await this.source(lon, lat, radiusNm) }
+      channel.batch = { items: await this.source(lon, lat, radiusNm), time: Date.now() }
+      channel.error = null
+      message = batchMessage(channel.batch)
     } catch (error) {
-      message = { type: 'error', message: error instanceof Error ? error.message : String(error) }
+      channel.error = error instanceof Error ? error.message : String(error)
+      message = { type: 'error', message: channel.error }
+      if (error instanceof RateLimitError) wait = Math.max(wait, error.retryInMs)
     }
-    channel.last = message
     for (const send of channel.listeners) send(message)
     // Puede haberse quedado sin clientes mientras llegaba la respuesta.
     if (this.channels.get(channel.zone.key) !== channel) return
-    channel.timer = setTimeout(() => void this.poll(channel), this.intervalMs)
+    channel.timer = setTimeout(() => void this.poll(channel), wait)
   }
 }
