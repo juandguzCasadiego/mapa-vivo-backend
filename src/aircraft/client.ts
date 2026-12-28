@@ -51,3 +51,12 @@ export function parseAircraft(raw: RawAircraft[]): Aircraft[] {
   }
   return parsed
 }
+
+// adsb.fi permite una consulta por segundo. El margen evita rozar el límite.
+const throttle = createThrottle(1_200)
+
+export async function aircraftNear(lon: number, lat: number, radiusNm: number): Promise<Aircraft[]> {
+  const url = `https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/${radiusNm}`
+  const body = await throttle(() => fetchJson<{ ac?: RawAircraft[] }>('adsb.fi', url, 10_000))
+  return parseAircraft(body.ac ?? [])
+}
