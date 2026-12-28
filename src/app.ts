@@ -40,6 +40,8 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
 
   app.get('/api/health', () => ({ status: 'ok', aircraftZones: hub.activeZones }))
 
+  app.get('/api/clouds', async () => ({ layers: await cloudLayers() }))
+
 
   return app
 }
