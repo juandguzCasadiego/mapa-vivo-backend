@@ -53,6 +53,9 @@ export function openRaster(url: string): Promise<Raster> {
   return found
 }
 
+// Vecinos extra que necesitan el realce y la interpolación en el borde.
+const MARGIN = 3
+
 /** Lee los píxeles RGB que cubren el rectángulo UTM. Devuelve null si cae fuera. */
 export async function readWindow(
   raster: Raster,
@@ -62,10 +65,10 @@ export async function readWindow(
   // El nivel más grueso que todavía tenga al menos el detalle pedido.
   const level = raster.levels.findLast((l) => l.resolution <= targetResolution * 1.2) ?? raster.levels[0]!
   const { image, resolution } = level
-  const left = Math.max(0, Math.floor((box.west - raster.west) / resolution) - 1)
-  const top = Math.max(0, Math.floor((raster.north - box.north) / resolution) - 1)
-  const right = Math.min(image.getWidth(), Math.ceil((box.east - raster.west) / resolution) + 1)
-  const bottom = Math.min(image.getHeight(), Math.ceil((raster.north - box.south) / resolution) + 1)
+  const left = Math.max(0, Math.floor((box.west - raster.west) / resolution) - MARGIN)
+  const top = Math.max(0, Math.floor((raster.north - box.north) / resolution) - MARGIN)
+  const right = Math.min(image.getWidth(), Math.ceil((box.east - raster.west) / resolution) + MARGIN)
+  const bottom = Math.min(image.getHeight(), Math.ceil((raster.north - box.south) / resolution) + MARGIN)
   if (right <= left || bottom <= top) return null
 
   const data = await image.readRasters({ window: [left, top, right, bottom], interleave: true })

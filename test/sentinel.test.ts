@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { toUtm, zoneAt } from '../src/geo/utm.js'
 import { monthPrefixes, parsePrefixes } from '../src/sentinel/scenes.js'
-import { copyPixel, pixelToLonLat } from '../src/sentinel/tile.js'
+import { copyPixel, cubicWeights, pixelToLonLat, projectTile } from '../src/sentinel/tile.js'
 
 describe('búsqueda de escenas', () => {
   it('retrocede de mes cruzando el año', () => {
@@ -20,6 +21,24 @@ describe('teselas', () => {
   it('ubica las esquinas del mundo', () => {
     expect(pixelToLonLat(0, 0, 0)[1]).toBeCloseTo(85.0511, 3)
     expect(pixelToLonLat(1, 1, 1)).toEqual([0, 0])
+  })
+  it('proyecta cada píxel con un error menor a un metro', () => {
+    const [z, x, y] = [11, 602, 997]
+    const zone = zoneAt(...pixelToLonLat(z, x + 0.5, y + 0.5))
+    const points = projectTile(zone, z, x, y)
+    for (const [column, row] of [[0, 0], [17, 301], [255, 256], [511, 511]] as const) {
+      const exact = toUtm(zone, ...pixelToLonLat(z, x + (column + 0.5) / 512, y + (row + 0.5) / 512))
+      const at = (row * 512 + column) * 2
+      expect(Math.hypot(points[at]! - exact[0], points[at + 1]! - exact[1])).toBeLessThan(1)
+    }
+  })
+  it('interpola entre píxeles vecinos', () => {
+    const data = Uint8Array.from(Array.from({ length: 16 }, (_, i) => Array(3).fill(10 + (i % 4) * 20)).flat())
+    const source = { data, left: 0, top: 0, width: 4, height: 4, resolution: 10 }
+    const out = new Uint8Array(4)
+    expect(copyPixel(source, { west: 0, north: 40 }, 20, 20, out, 0)).toBe(true)
+    expect([...out]).toEqual([40, 40, 40, 255])
+    expect(cubicWeights(0.3).reduce((sum, w) => sum + w, 0)).toBeCloseTo(1, 10)
   })
   it('copia el píxel y deja transparente lo que no tiene dato', () => {
     const source = { data: Uint8Array.from([9, 8, 7, 0, 0, 0]), left: 0, top: 0, width: 2, height: 1, resolution: 10 }
