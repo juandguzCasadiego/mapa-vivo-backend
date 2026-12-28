@@ -1,0 +1,15 @@
+# Plano para publicar la API en Render. Se carga desde New > Blueprint.
+services:
+  - type: web
+    name: mapa-vivo-backend
+    runtime: node
+    plan: free
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: CORS_ORIGINS
+        value: https://juandguzcasadiego.github.io,http://localhost:5173
