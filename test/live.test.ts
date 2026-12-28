@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseAircraft } from '../src/aircraft/client.js'
 import { AircraftHub, zoneFor } from '../src/aircraft/hub.js'
-import { latestTime } from '../src/clouds/layers.js'
+import { defaultTime, latestTime, SATELLITES } from '../src/clouds/layers.js'
 import { createThrottle } from '../src/lib/throttle.js'
 
 describe('nubes', () => {
@@ -9,6 +9,18 @@ describe('nubes', () => {
     const xml =
       '<Domain>2026-12-27/2026-12-27T10:00:00Z/PT10M,2026-12-27T10:20:00Z/2026-12-28T03:40:00Z/PT10M</Domain>'
     expect(latestTime(xml)).toBe('2026-12-28T03:40:00Z')
+  })
+  it('lee la hora por defecto de EUMETSAT', () => {
+    const xml =
+      '<Dimension name="time" default="2026-12-28T19:00:00Z" units="ISO8601" nearestValue="1">2024-09-23T00:00:00.000Z/2026-12-28T19:00:00.000Z/PT10M</Dimension>'
+    expect(defaultTime(xml)).toBe('2026-12-28T19:00:00Z')
+    expect(defaultTime('<Layer></Layer>')).toBeNull()
+  })
+  it('cubre todas las longitudes sin huecos ni cruces', () => {
+    const edges = SATELLITES.map((s) => [s.bounds[0], s.bounds[2]]).sort((a, b) => a[0]! - b[0]!)
+    expect(edges[0]![0]).toBe(-180)
+    expect(edges.at(-1)![1]).toBe(180)
+    for (let i = 1; i < edges.length; i++) expect(edges[i]![0]).toBe(edges[i - 1]![1])
   })
   it('acepta un instante suelto y un listado vacío', () => {
     expect(latestTime('<Domain>2026-12-28T03:40:00Z</Domain>')).toBe('2026-12-28T03:40:00Z')
