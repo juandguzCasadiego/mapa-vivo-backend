@@ -3,6 +3,7 @@
 import numpy as np
 import torch
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, precision_recall_curve
 from sklearn.pipeline import make_pipeline
@@ -113,3 +114,15 @@ def mejor_umbral(y: np.ndarray, p: np.ndarray) -> float:
     precision, cobertura, cortes = precision_recall_curve(y, p)
     f1 = 2 * precision * cobertura / np.maximum(precision + cobertura, 1e-9)
     return float(cortes[np.argmax(f1[:-1])])
+
+
+def calibrar(y: np.ndarray, p: np.ndarray) -> IsotonicRegression:
+    """Traduce el puntaje del modelo a la frecuencia real de caseríos en las zonas de control."""
+    return IsotonicRegression(y_min=0, y_max=1, out_of_bounds="clip").fit(p, y)
+
+
+def umbral_preciso(y: np.ndarray, p: np.ndarray, precision_minima: float) -> float:
+    """El umbral que encuentra más caseríos sin bajar de la precisión pedida."""
+    precision, _, cortes = precision_recall_curve(y, p)
+    sirven = np.flatnonzero(precision[:-1] >= precision_minima)
+    return float(cortes[sirven[0]]) if len(sirven) else mejor_umbral(y, p)
