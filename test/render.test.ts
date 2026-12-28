@@ -17,8 +17,8 @@ vi.mock('../src/sentinel/raster.js', async (original) => ({
 }))
 vi.mock('../src/sentinel/scenes.js', () => ({
   recentScenes: async () =>
-    ['nueva', 'vieja'].map((id) => ({
-      cloudCover: id === 'nueva' ? 30 : 0,
+    ['nublada', 'despejada', 'vieja'].map((id) => ({
+      cloudCover: 30,
       imageUrl: `${id}/TCI`,
       maskUrl: `${id}/SCL`,
       footprint: { type: 'Polygon', coordinates: [[[-180, -80], [180, -80], [180, 84], [-180, 84], [-180, -80]]] },
@@ -43,19 +43,23 @@ async function raster(resolution: number, channels: 1 | 3, color: (column: numbe
 }
 
 beforeAll(async () => {
-  rasters.set('nueva/TCI', await raster(10, 3, () => [200, 40, 40]))
-  rasters.set('nueva/SCL', await raster(20, 1, (column) => [column < SIDE / 4 ? 9 : 4]))
-  rasters.set('vieja/TCI', await raster(10, 3, () => [40, 200, 40]))
+  rasters.set('nublada/TCI', await raster(10, 3, () => [200, 40, 40]))
+  rasters.set('nublada/SCL', await raster(20, 1, (column) => [column < SIDE / 4 ? 9 : 4]))
+  rasters.set('despejada/TCI', await raster(10, 3, () => [40, 200, 40]))
+  rasters.set('despejada/SCL', await raster(20, 1, () => [4]))
 })
 
-it('usa la pasada nueva y la anterior solo donde hay nubes', async () => {
+it('elige la pasada más nueva que está despejada en la zona', async () => {
   const { sentinelTile } = await import('../src/sentinel/tile.js')
   const tile = await sentinelTile(z, x, y, 40)
   const { data, info } = await sharp(tile).raw().toBuffer({ resolveWithObject: true })
   expect([info.width, info.height]).toEqual([512, 512])
-  const at = (column: number) => data[(256 * 512 + column) * info.channels]!
-  expect(at(60)).toBeLessThan(80)
-  expect(at(450)).toBeGreaterThan(160)
+  for (const column of [60, 450]) {
+    const at = (256 * 512 + column) * info.channels
+    expect(data[at]!).toBeLessThan(80)
+    expect(data[at + 1]!).toBeGreaterThan(160)
+  }
+  expect(opened).not.toContain('nublada/TCI')
   expect(opened).not.toContain('vieja/SCL')
 })
 
