@@ -38,3 +38,17 @@ async function open(url: string): Promise<Raster> {
       .sort((a, b) => a.resolution - b.resolution),
   }
 }
+
+const cache = new LRUCache<string, Promise<Raster>>({ max: 60, ttl: 60 * 60_000 })
+
+export function openRaster(url: string): Promise<Raster> {
+  let found = cache.get(url)
+  if (!found) {
+    found = open(url).catch((error: unknown) => {
+      cache.delete(url)
+      throw new UpstreamError('La imagen de Sentinel-2', String(error))
+    })
+    cache.set(url, found)
+  }
+  return found
+}
