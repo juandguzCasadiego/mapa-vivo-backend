@@ -42,6 +42,16 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
 
   app.get('/api/clouds', async () => ({ layers: await cloudLayers() }))
 
+  app.get<{ Querystring: { lon: number; lat: number; size: CellSize } }>(
+    '/api/cells',
+    { schema: { querystring: { type: 'object', required: ['lon', 'lat'], properties: { lon, lat, size } } } },
+    async (request) => {
+      const { lon, lat, size } = request.query
+      const cell = cellAt(lon, lat, size)
+      return { cell, scene: await latestSceneAt(cell.center[0], cell.center[1], config.maxCloudCover) }
+    },
+  )
+
 
   return app
 }
