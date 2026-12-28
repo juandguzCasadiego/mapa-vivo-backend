@@ -1,6 +1,9 @@
 import { fromUrl, type GeoTIFF, type GeoTIFFImage } from 'geotiff'
 import { LRUCache } from 'lru-cache'
 import { UpstreamError } from '../lib/http.js'
+import { useNativeInflate } from './inflate.js'
+
+useNativeInflate()
 
 export interface Raster {
   width: number

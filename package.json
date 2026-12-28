@@ -1,6 +1,6 @@
 {
   "name": "mapa-vivo-backend",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "API de datos en vivo para Mapa Vivo",
   "type": "module",
