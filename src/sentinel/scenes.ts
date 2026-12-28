@@ -64,3 +64,18 @@ async function findScenes(square: string, maxCloudCover: number): Promise<Scene[
   }
   return usable.sort((a, b) => b.capturedAt.localeCompare(a.capturedAt))
 }
+
+// Se guarda la promesa para que varias teselas simultáneas compartan una sola búsqueda.
+const cache = new LRUCache<string, Promise<Scene[]>>({ max: 500, ttl: 30 * 60_000 })
+
+/** Escenas recientes del cuadrado, de la más nueva a la más vieja. */
+export function recentScenes(square: string, maxCloudCover: number): Promise<Scene[]> {
+  const key = `${square}:${maxCloudCover}`
+  let found = cache.get(key)
+  if (!found) {
+    found = findScenes(square, maxCloudCover)
+    cache.set(key, found)
+    found.catch(() => cache.delete(key))
+  }
+  return found
+}
