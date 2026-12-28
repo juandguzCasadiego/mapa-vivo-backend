@@ -48,3 +48,19 @@ async function readScene(prefix: string): Promise<Scene> {
     footprint: item.geometry,
   }
 }
+
+async function scenesOfMonth(prefix: string): Promise<Scene[]> {
+  const xml = await fetchText(SOURCE, `${BUCKET}/?list-type=2&delimiter=/&prefix=${prefix}`)
+  const results = await Promise.allSettled(parsePrefixes(xml).map(readScene))
+  return results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+}
+
+async function findScenes(square: string, maxCloudCover: number): Promise<Scene[]> {
+  const usable: Scene[] = []
+  const months = monthPrefixes(square, new Date(), MONTHS_BACK)
+  for (let i = 0; i < months.length && usable.length < ENOUGH_SCENES; i += MONTHS_PER_STEP) {
+    const found = await Promise.all(months.slice(i, i + MONTHS_PER_STEP).map(scenesOfMonth))
+    usable.push(...found.flat().filter((scene) => scene.cloudCover <= maxCloudCover))
+  }
+  return usable.sort((a, b) => b.capturedAt.localeCompare(a.capturedAt))
+}
