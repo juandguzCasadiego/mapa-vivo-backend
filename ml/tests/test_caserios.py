@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import entrenar  # noqa: E402
 import zonas  # noqa: E402
 from datos import CELDA_PX, Escena, contar_edificios, rejilla  # noqa: E402
-from rasgos import rasgos  # noqa: E402
+from rasgos import normalizar, rasgos  # noqa: E402
 
 
 def escena_falsa(semilla: int, lado: int = 30) -> tuple[Escena, np.ndarray]:
@@ -56,15 +56,23 @@ def test_ubica_los_edificios_en_su_celda():
 def test_los_modelos_encuentran_caserios_en_zonas_nuevas(monkeypatch):
     monkeypatch.setattr(entrenar, "PLIEGUES", 3)
     pares = [escena_falsa(s) for s in range(6)]
-    x = np.concatenate([rasgos(e.imagen).reshape(900, -1) for e, _ in pares])
+    capas = [normalizar(e.imagen) for e, _ in pares]
+    x = np.concatenate([rasgos(c).reshape(900, -1) for c in capas])
     donde = np.concatenate([np.argwhere(np.ones((30, 30))) for _ in pares])
     grupo = np.repeat(np.arange(6), 900)
     donde = np.column_stack([grupo, donde])
     conteo = np.concatenate([c.ravel() for _, c in pares])
-    y, puntaje, voto = entrenar.cruzar(x, donde, conteo, grupo, [e.imagen for e, _ in pares])
-    medidas = entrenar.medir(y, puntaje, voto)
+    resultado = entrenar.cruzar(x, donde, conteo, grupo, capas)
+    medidas = entrenar.medir(*resultado)
     assert len(medidas) == 5
     assert all(m["f1"] > 0.7 for m in medidas.values()), medidas
+
+
+def test_la_bruma_no_cambia_lo_que_ven_los_modelos():
+    escena, _ = escena_falsa(2)
+    claras = normalizar(escena.imagen)[:6]
+    con_bruma = normalizar(escena.imagen * 0.8 + 0.05)[:6]
+    assert np.abs(claras - con_bruma).max() < 0.05
 
 
 def test_agrupa_celdas_vecinas_y_marca_las_nuevas():
@@ -74,7 +82,7 @@ def test_agrupa_celdas_vecinas_y_marca_las_nuevas():
     votos[20, 20] = 3
     conteo = np.zeros((30, 30), int)
     conteo[5, 5] = 9
-    focos = entrenar.agrupar(escena, votos, np.full((30, 30), 0.9), conteo)
+    focos = entrenar.agrupar(escena, votos >= 3, votos, np.full((30, 30), 0.9), conteo)
     assert [f["properties"]["nuevo"] for f in focos] == [False, True]
     assert focos[0]["properties"]["edificios"] == 9
     assert focos[0]["properties"]["hectareas"] == 10.2

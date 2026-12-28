@@ -13,14 +13,16 @@ from sklearn.metrics import average_precision_score, f1_score, precision_score, 
 from sklearn.model_selection import GroupKFold
 
 from datos import CELDA_PX, PIXEL_M, Escena, cargar_edificios, componer, contar_edificios
-from modelos import SEMILLA, Parches, RedEntrenada, mejor_umbral, modelos_de_tabla
-from rasgos import rasgos
+from modelos import SEMILLA, Parches, RedEntrenada, calibrar, mejor_umbral, modelos_de_tabla, umbral_preciso
+from rasgos import normalizar, rasgos
 from zonas import zonas_permitidas
 
 SALIDA = Path(__file__).parent.parent / "data"
 # Desde cuántos edificios una celda de 160 m cuenta como caserío.
 EDIFICIOS_CASERIO = 4
 VOTOS_MINIMOS = 3
+# En un mapa molesta más una falsa alarma que un caserío sin marcar.
+PRECISION_BUSCADA = 0.75
 # Un grupo mayor a 1 km² ya es un pueblo o una ciudad.
 CELDAS_MAXIMAS = 40
 NEGATIVOS_POR_POSITIVO = 8
@@ -46,32 +48,49 @@ def cruzar(x, donde, conteo, grupo, imagenes):
     nombres = [*modelos_de_tabla(), "Red convolucional"]
     puntaje = {n: np.zeros(len(y), np.float32) for n in nombres}
     voto = {n: np.zeros(len(y), bool) for n in nombres}
+    confianza = np.zeros(len(y), np.float32)
+    publicar = np.zeros(len(y), bool)
     parches = Parches(imagenes)
     for vuelta, (resto, prueba) in enumerate(GroupKFold(min(PLIEGUES, len(set(grupo)))).split(x, y, grupo)):
         inicio = time.time()
         azar = np.random.default_rng(SEMILLA + vuelta)
-        # El umbral se elige con zonas de control, distintas a las de entrenamiento y a las de prueba.
+        # Los umbrales se eligen con zonas de control, distintas a las de entrenamiento y a las de prueba.
         con_casos = [g for g in np.unique(grupo[resto]) if (y[resto][grupo[resto] == g] == 1).sum() >= 10]
-        control_g = azar.choice(con_casos, max(1, len(con_casos) // 5), replace=False)
+        control_g = azar.choice(con_casos, max(1, len(con_casos) // 4), replace=False)
         control = resto[np.isin(grupo[resto], control_g) & (y[resto] >= 0)]
         entrena = resto[~np.isin(grupo[resto], control_g) & (y[resto] >= 0)]
         tabla = entrena[submuestra(y[entrena], azar)]
+        en_control, en_prueba, votos = [], [], np.zeros(len(control), int)
+
+        def usar(nombre, p_control, p_prueba):
+            corte = mejor_umbral(y[control], p_control)
+            puntaje[nombre][prueba] = p_prueba
+            voto[nombre][prueba] = p_prueba >= corte
+            votos[:] += p_control >= corte
+            escala = calibrar(y[control], p_control)
+            en_control.append(escala.predict(p_control))
+            en_prueba.append(escala.predict(p_prueba))
+
         for nombre, modelo in modelos_de_tabla().items():
             modelo.fit(x[tabla], y[tabla])
-            corte = mejor_umbral(y[control], modelo.predict_proba(x[control])[:, 1])
-            puntaje[nombre][prueba] = modelo.predict_proba(x[prueba])[:, 1]
-            voto[nombre][prueba] = puntaje[nombre][prueba] >= corte
+            usar(nombre, modelo.predict_proba(x[control])[:, 1], modelo.predict_proba(x[prueba])[:, 1])
         para_red = entrena[submuestra(y[entrena], azar, MAX_MUESTRAS_RED)]
         revisar = control[submuestra(y[control], azar, 6000)]
         red = RedEntrenada(parches).fit(donde[para_red], y[para_red], donde[revisar], y[revisar])
-        corte = mejor_umbral(y[control], red.predict(donde[control]))
-        puntaje["Red convolucional"][prueba] = red.predict(donde[prueba])
-        voto["Red convolucional"][prueba] = puntaje["Red convolucional"][prueba] >= corte
-        print(f"Pliegue {vuelta + 1}: {len(tabla)} muestras, {time.time() - inicio:.0f} s", flush=True)
-    return y, puntaje, voto
+        usar("Red convolucional", red.predict(donde[control]), red.predict(donde[prueba]))
+
+        # Un foco necesita el acuerdo de varios modelos y una confianza media alta.
+        junto = np.mean(en_control, axis=0)
+        acuerdo = votos >= VOTOS_MINIMOS
+        corte = umbral_preciso(y[control], np.where(acuerdo, junto, 0), PRECISION_BUSCADA)
+        confianza[prueba] = np.mean(en_prueba, axis=0)
+        votos_prueba = sum(v[prueba].astype(int) for v in voto.values())
+        publicar[prueba] = (confianza[prueba] >= corte) & (votos_prueba >= VOTOS_MINIMOS)
+        print(f"Pliegue {vuelta + 1}: {len(tabla)} muestras, corte {corte:.2f}, {time.time() - inicio:.0f} s", flush=True)
+    return y, puntaje, voto, confianza, publicar
 
 
-def medir(y, puntaje, voto) -> dict:
+def medir(y, puntaje, voto, confianza, publicar) -> dict:
     sirve = y >= 0
     medidas = {}
 
@@ -85,14 +104,13 @@ def medir(y, puntaje, voto) -> dict:
 
     for nombre in puntaje:
         anotar(nombre, puntaje[nombre], voto[nombre])
-    votos = sum(v.astype(int) for v in voto.values())
-    anotar(f"Acuerdo de {VOTOS_MINIMOS} o más modelos", votos / len(voto), votos >= VOTOS_MINIMOS)
+    anotar("Focos publicados", confianza, publicar)
     return medidas
 
 
-def agrupar(escena: Escena, votos, confianza, conteo) -> list[dict]:
+def agrupar(escena: Escena, publicar, votos, confianza, conteo) -> list[dict]:
     """Une celdas vecinas en un foco."""
-    grupos, total = label(votos >= VOTOS_MINIMOS, structure=np.ones((3, 3)))
+    grupos, total = label(publicar, structure=np.ones((3, 3)))
     paso = PIXEL_M * CELDA_PX
     focos = []
     for g in range(1, total + 1):
@@ -101,7 +119,7 @@ def agrupar(escena: Escena, votos, confianza, conteo) -> list[dict]:
         if celdas > CELDAS_MAXIMAS:
             continue
         filas, columnas = np.nonzero(dentro)
-        peso = confianza[dentro]
+        peso = confianza[dentro] + 1e-6
         este = escena.transform.c + (np.average(columnas, weights=peso) + 0.5) * paso
         norte = escena.transform.f - (np.average(filas, weights=peso) + 0.5) * paso
         lon, lat = transform(escena.crs, "EPSG:4326", [este], [norte])
@@ -141,7 +159,9 @@ def main() -> None:
             print(f"{zona.nombre}: omitida, {error}", flush=True)
             continue
         conteo = contar_edificios(escena, edificios[zona.nombre])
-        tabla = rasgos(escena.imagen)
+        capas = normalizar(escena.imagen)
+        escena.imagen = capas
+        tabla = rasgos(capas)
         filas, columnas = conteo.shape
         completo = escena.valido.reshape(filas, CELDA_PX, columnas, CELDA_PX).mean((1, 3)) > 0.9
         f, c = np.nonzero(completo)
@@ -159,21 +179,29 @@ def main() -> None:
         )
     x, donde = np.concatenate(xs), np.concatenate(dondes)
     conteo, grupo = np.concatenate(conteos), np.concatenate(grupos)
-    y, puntaje, voto = cruzar(x, donde, conteo, grupo, [e.imagen for e, _ in escenas])
-    medidas = medir(y, puntaje, voto)
+    y, puntaje, voto, confianza, publicar = cruzar(x, donde, conteo, grupo, [e.imagen for e, _ in escenas])
+    medidas = medir(y, puntaje, voto, confianza, publicar)
 
     votos = sum(v.astype(np.int8) for v in voto.values())
-    # Cada modelo usa su propia escala. El rango dentro de cada uno los hace comparables.
-    rangos = [p.argsort().argsort() / len(p) for p in puntaje.values()]
-    confianza = np.mean(rangos, axis=0)
-    focos = []
+    focos, por_zona = [], {}
     for indice, (escena, cuenta) in enumerate(escenas):
         aqui = grupo == indice
+        mapa_publicar = np.zeros(cuenta.shape, bool)
         mapa_votos = np.zeros(cuenta.shape, np.int8)
         mapa_confianza = np.zeros(cuenta.shape)
         f, c = donde[aqui, 1], donde[aqui, 2]
         mapa_votos[f, c], mapa_confianza[f, c] = votos[aqui], confianza[aqui]
-        focos += agrupar(escena, mapa_votos, mapa_confianza, cuenta)
+        mapa_publicar[f, c] = publicar[aqui]
+        nuevos = agrupar(escena, mapa_publicar, mapa_votos, mapa_confianza, cuenta)
+        focos += nuevos
+        medible = aqui & (y >= 0)
+        por_zona[escena.zona.nombre] = {
+            "caserios_reales": int((y[aqui] == 1).sum()),
+            "focos": len(nuevos),
+            "sin_edificios_conocidos": sum(n["properties"]["nuevo"] for n in nuevos),
+            "precision": round(float(precision_score(y[medible], publicar[medible], zero_division=0)), 3),
+            "cobertura": round(float(recall_score(y[medible], publicar[medible], zero_division=0)), 3),
+        }
 
     resumen = {
         "generado": hoy.isoformat(),
@@ -183,6 +211,7 @@ def main() -> None:
         "focos": len(focos),
         "focos_nuevos": sum(f["properties"]["nuevo"] for f in focos),
         "modelos": medidas,
+        "por_zona": por_zona,
     }
     print(json.dumps(resumen, ensure_ascii=False, indent=2), flush=True)
     SALIDA.mkdir(exist_ok=True)
