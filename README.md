@@ -34,3 +34,24 @@ Queda en `http://localhost:4000`.
 | Suelo | Sentinel-2 en AWS | Cada 3 a 5 días según el lugar | 10 m |
 
 Ningún satélite público transmite video del suelo. Sentinel-2 es la imagen abierta más reciente a esta escala, y su píxel mide justo 100 m².
+
+## Límites
+
+- Europa, África y Oriente Medio no tienen capa de nubes: GIBS no publica Meteosat.
+- La cuadrícula va de 80° S a 84° N, el alcance de UTM.
+- Se descartan escenas con más nubes que `MAX_CLOUD_COVER`. En zonas muy nubladas la última imagen útil puede tener semanas.
+- La primera carga de una zona tarda entre 3 y 12 segundos. Después sale de memoria.
+- adsb.fi es para uso personal no comercial y permite una consulta por segundo. Con muchas zonas activas, cada una se actualiza más lento.
+
+## Organización
+
+```
+src/geo        UTM, celdas y cuadrícula
+src/sentinel   búsqueda de escenas, lectura de imágenes y teselas
+src/clouds     capas de nubes
+src/aircraft   consulta de aviones y reparto por WebSocket
+```
+
+## Ramas
+
+`main` tiene lo publicado y `developer` lo que está en curso. Cada función sale de `developer` en una rama `feature/nombre` y vuelve con un merge.
