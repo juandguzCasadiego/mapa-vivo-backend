@@ -15,3 +15,19 @@ describe('búsqueda de escenas', () => {
     expect(parsePrefixes(xml)).toEqual(['a/b/', 'a/c/'])
   })
 })
+
+describe('teselas', () => {
+  it('ubica las esquinas del mundo', () => {
+    expect(pixelToLonLat(0, 0, 0)[1]).toBeCloseTo(85.0511, 3)
+    expect(pixelToLonLat(1, 1, 1)).toEqual([0, 0])
+  })
+  it('copia el píxel y deja transparente lo que no tiene dato', () => {
+    const source = { data: Uint8Array.from([9, 8, 7, 0, 0, 0]), left: 0, top: 0, width: 2, height: 1, resolution: 10 }
+    const raster = { west: 0, north: 10 }
+    const out = new Uint8Array(8)
+    expect(copyPixel(source, raster, 5, 5, out, 0)).toBe(true)
+    expect(copyPixel(source, raster, 15, 5, out, 4)).toBe(false)
+    expect(copyPixel(source, raster, 25, 5, out, 4)).toBe(false)
+    expect([...out]).toEqual([9, 8, 7, 255, 0, 0, 0, 0])
+  })
+})
