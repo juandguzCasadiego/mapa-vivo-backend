@@ -3,8 +3,9 @@
   "zonas": 27,
   "celdas": 473563,
   "caserios_reales": 33380,
-  "focos": 4432,
-  "focos_nuevos": 886,
+  "focos_detectados": 4432,
+  "focos": 3905,
+  "focos_nuevos": 359,
   "modelos": {
     "Regresión logística": {
       "precision": 0.502,

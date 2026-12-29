@@ -86,3 +86,10 @@ def test_agrupa_celdas_vecinas_y_marca_las_nuevas():
     assert [f["properties"]["nuevo"] for f in focos] == [False, True]
     assert focos[0]["properties"]["edificios"] == 9
     assert focos[0]["properties"]["hectareas"] == 10.2
+
+
+def test_quita_las_sospechas_de_zonas_poco_fiables():
+    foco = lambda zona, nuevo: {"properties": {"zona": zona, "nuevo": nuevo}}  # noqa: E731
+    focos = [foco("buena", True), foco("mala", True), foco("mala", False)]
+    por_zona = {"buena": {"precision": 0.8}, "mala": {"precision": 0.07}}
+    assert entrenar.seleccionar(focos, por_zona) == [focos[0], focos[2]]

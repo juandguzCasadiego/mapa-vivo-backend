@@ -26,6 +26,8 @@ PRECISION_BUSCADA = 0.75
 # Un grupo mayor a 1 km² ya es un pueblo o una ciudad.
 CELDAS_MAXIMAS = 40
 NEGATIVOS_POR_POSITIVO = 8
+# Con menos precisión que esta en su zona, un foco sin edificios conocidos suele ser falso.
+PRECISION_PARA_SOSPECHAS = 0.6
 MAX_MUESTRAS_RED = 24_000
 PLIEGUES = 5
 
@@ -144,6 +146,16 @@ def agrupar(escena: Escena, publicar, votos, confianza, conteo) -> list[dict]:
     return focos
 
 
+def seleccionar(focos: list[dict], por_zona: dict) -> list[dict]:
+    """Quita los focos sin confirmar de las zonas donde los modelos se equivocan mucho."""
+    return [
+        f
+        for f in focos
+        if not f["properties"]["nuevo"]
+        or por_zona[f["properties"]["zona"]]["precision"] >= PRECISION_PARA_SOSPECHAS
+    ]
+
+
 def main() -> None:
     limite = int(os.environ.get("ZONAS") or 0) or None
     zonas = zonas_permitidas(limite)
@@ -203,11 +215,14 @@ def main() -> None:
             "cobertura": round(float(recall_score(y[medible], publicar[medible], zero_division=0)), 3),
         }
 
+    detectados = len(focos)
+    focos = seleccionar(focos, por_zona)
     resumen = {
         "generado": hoy.isoformat(),
         "zonas": len(escenas),
         "celdas": int((y >= 0).sum()),
         "caserios_reales": int((y == 1).sum()),
+        "focos_detectados": detectados,
         "focos": len(focos),
         "focos_nuevos": sum(f["properties"]["nuevo"] for f in focos),
         "modelos": medidas,
