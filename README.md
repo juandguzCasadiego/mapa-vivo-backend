@@ -66,7 +66,7 @@ Los resultados salen en `GET /api/settlements`.
 
 `ml/colombia.py` marca edificios sin ningún otro a menos de 100 m en los 32 departamentos y Bogotá:
 
-1. **Buscar.** Recorre todos los edificios de Google Open Buildings (2023), separa los que están solos y elige hasta 600 por departamento, repartidos y con prioridad para los que están en selva.
+1. **Buscar.** Recorre todos los edificios de Google Open Buildings (2023), separa los que están solos y guarda todos. Hasta 600 por departamento forman la muestra que se ve de lejos.
 2. **Entrenar.** Cuatro modelos aprenden a distinguir esos edificios de terrenos vacíos en imágenes Sentinel-2 del año, y se miden en zonas que nunca vieron.
 3. **Revisar cada día.** `Revisión diaria` corre a las 5:20 a. m. de Bogotá. Lee solo las pasadas nuevas, actualiza la señal de los edificios que se ven sin nubes y guarda los datos en `developer` y después en `main`. Si `developer` tiene código sin publicar, a `main` pasan solo los datos.
 
@@ -78,7 +78,7 @@ El satélite pasa por cada lugar cada 2 a 5 días, así que cada mañana cambia 
 
 El proceso no descubre edificios posteriores a 2023: en Sentinel-2 una casa ocupa uno o dos píxeles. En la Amazonia se omiten las construcciones con menos de 5 vecinas en 10 km, porque pueden ser de pueblos en aislamiento.
 
-Los límites departamentales vienen de OpenStreetMap por geoBoundaries (ODbL) y la cobertura de árboles de ESA WorldCover 2021 (CC BY 4.0). Los resultados salen en `GET /api/buildings`.
+Los límites departamentales vienen de OpenStreetMap por geoBoundaries (ODbL) y la cobertura de árboles de ESA WorldCover 2021 (CC BY 4.0). `GET /api/buildings` entrega la muestra y los totales. `GET /api/buildings/:x/:y` entrega todos los edificios de un cuadro de medio grado, donde `x` e `y` son la longitud y la latitud divididas por 0,5 y redondeadas hacia abajo.
 
 Para repetir el entrenamiento: Actions > Entrenar > Run workflow.
 
