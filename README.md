@@ -51,6 +51,17 @@ Ningún satélite público transmite video del suelo. Sentinel-2 es la imagen ab
 
 `render.yaml` describe el servicio para [Render](https://render.com). En New > Blueprint se elige este repositorio y se confirma. El plan gratuito se apaga tras un rato sin visitas, así que la primera carga puede tardar cerca de un minuto. `CORS_ORIGINS` debe incluir la dirección del frontend.
 
+## Caseríos detectados
+
+`ml/` entrena cuatro modelos para buscar caseríos en zonas rurales: regresión logística, bosque aleatorio, árboles potenciados y una red convolucional. Usa imágenes Sentinel-2 del año en curso y aprende de los edificios de [Google Open Buildings](https://sites.research.google/open-buildings/) (CC BY 4.0). Una celda de 160 m cuenta como caserío desde 4 edificios.
+
+- Cada zona se predice con modelos que nunca la vieron. `data/caserios-resumen.json` tiene la precisión y la cobertura de cada modelo y de cada zona.
+- Un foco exige el acuerdo de al menos 3 modelos. Los que no tienen edificios conocidos cerca son sospechas, y se quitan de las zonas con menos de 60 % de precisión.
+- Los edificios de referencia también vienen de un modelo y son de 2023, así que la medida es aproximada.
+- Los territorios de pueblos indígenas en aislamiento están excluidos en `ml/zonas.py`, y el programa se detiene si una zona los toca. No los quites.
+
+Para repetirlo: Actions > Caseríos > Run workflow. Los resultados salen en `GET /api/settlements`.
+
 ## Organización
 
 ```
