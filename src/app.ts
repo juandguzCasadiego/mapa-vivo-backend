@@ -11,7 +11,7 @@ import { OutOfRangeError } from './geo/utm.js'
 import { UpstreamError } from './lib/http.js'
 import { AbandonedError } from './lib/queue.js'
 import { latestSceneAt } from './sentinel/latest.js'
-import { detectedSettlements } from './settlements.js'
+import { detected } from './detections.js'
 import { MAX_ZOOM, MIN_ZOOM, sentinelTile } from './sentinel/tile.js'
 
 const lon = { type: 'number', minimum: -180, maximum: 180 }
@@ -60,7 +60,14 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
 
   app.get('/api/settlements', async (_request, reply) => {
     void reply.header('cache-control', 'public, max-age=3600')
-    return detectedSettlements()
+    const { summary, detections } = await detected('caserios')
+    return { summary, settlements: detections }
+  })
+
+  app.get('/api/buildings', async (_request, reply) => {
+    void reply.header('cache-control', 'public, max-age=3600')
+    const { summary, detections } = await detected('edificios')
+    return { summary, buildings: detections }
   })
 
   app.get('/api/clouds', async () => ({ layers: await cloudLayers() }))

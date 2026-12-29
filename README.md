@@ -60,7 +60,19 @@ Ningún satélite público transmite video del suelo. Sentinel-2 es la imagen ab
 - Los edificios de referencia también vienen de un modelo y son de 2023, así que la medida es aproximada.
 - Los territorios de pueblos indígenas en aislamiento están excluidos en `ml/zonas.py`, y el programa se detiene si una zona los toca. No los quites.
 
-Para repetirlo: Actions > Caseríos > Run workflow. Los resultados salen en `GET /api/settlements`.
+Los resultados salen en `GET /api/settlements`.
+
+### Edificios solos
+
+`ml/edificios.py` busca edificios sin ningún otro a menos de 100 m. La ubicación viene de Google Open Buildings (2023), porque en Sentinel-2 una casa ocupa uno o dos píxeles. Los modelos solo indican si en ese punto hay una señal en las imágenes de este año:
+
+- **alta**: solo 2 de cada 100 terrenos vacíos se ven así.
+- **media**: hasta 15 de cada 100.
+- **baja**: no se distingue de un terreno vacío. El edificio puede seguir ahí, tapado por árboles o demasiado pequeño.
+
+Los resultados salen en `GET /api/buildings`.
+
+Para repetir cualquiera de los dos: Actions > Caseríos > Run workflow.
 
 ## Organización
 

@@ -130,8 +130,11 @@ def celdas_s2(zona: Zona) -> set[str]:
     }
 
 
-def cargar_edificios(zonas: list[Zona]) -> dict[str, pd.DataFrame]:
-    """Recorre cada archivo una vez y guarda solo los edificios de las zonas."""
+def cargar_edificios(zonas: list[Zona], margen: float = 0.0) -> dict[str, pd.DataFrame]:
+    """Recorre cada archivo una vez y guarda solo los edificios de las zonas.
+
+    El margen, en grados, incluye vecinos que quedan justo afuera.
+    """
     partes: dict[str, list[pd.DataFrame]] = {z.nombre: [] for z in zonas}
     por_celda: dict[str, list[Zona]] = {}
     for zona in zonas:
@@ -149,7 +152,9 @@ def cargar_edificios(zonas: list[Zona]) -> dict[str, pd.DataFrame]:
             for trozo in pd.read_csv(texto, usecols=columnas, chunksize=1_000_000):
                 for zona in dentro:
                     o, s, e, n = zona.caja
-                    elegido = trozo[trozo.longitude.between(o, e) & trozo.latitude.between(s, n)]
+                    elegido = trozo[
+                        trozo.longitude.between(o - margen, e + margen) & trozo.latitude.between(s - margen, n + margen)
+                    ]
                     if len(elegido):
                         partes[zona.nombre].append(elegido)
         print(f"  {celda}: {time.time() - inicio:.0f} s", flush=True)

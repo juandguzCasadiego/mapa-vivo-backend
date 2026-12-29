@@ -2,6 +2,15 @@ name: Caseríos
 on:
   # Tarda más de una hora, así que solo corre a mano.
   workflow_dispatch:
+    inputs:
+      programa:
+        description: Qué detectar
+        type: choice
+        options: [edificios, caserios]
+        default: edificios
+      zonas:
+        description: Cuántas zonas analizar. Vacío para todas
+        default: ''
 permissions:
   contents: write
 concurrency:
@@ -12,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:
-      # Vacío para analizar todas las zonas.
-      ZONAS: ''
+      ZONAS: ${{ inputs.zonas }}
+      PROGRAMA: ${{ inputs.programa == 'caserios' && 'entrenar' || 'edificios' }}
       GDAL_DISABLE_READDIR_ON_OPEN: EMPTY_DIR
       GDAL_HTTP_MAX_RETRY: '4'
       GDAL_HTTP_RETRY_DELAY: '2'
@@ -27,11 +36,11 @@ jobs:
           cache-dependency-path: ml/requirements.txt
       - run: pip install -r ml/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
       - run: python -m pytest -q ml/tests
-      - run: python ml/entrenar.py
+      - run: python "ml/$PROGRAMA.py"
       - name: Guardar los resultados
         run: |
           git config user.name "$(git log -1 --format=%an)"
           git config user.email "$(git log -1 --format=%ae)"
           git add data
-          git diff --cached --quiet || git commit -m "Actualiza los caseríos (generado automáticamente)"
+          git diff --cached --quiet || git commit -m "Actualiza los datos detectados (generado automáticamente)"
           git push
