@@ -25,15 +25,21 @@ it('entrega la cuadrícula', async () => {
   expect(response.json().type).toBe('MultiLineString')
 })
 
-it.each([
-  ['/api/settlements', 'settlements'],
-  ['/api/buildings', 'buildings'],
-])('%s no muestra nada en territorios protegidos', async (url, key) => {
-  const response = await app.inject(url)
+const inRioPure = (lon: number, lat: number) => lon > -71.3 && lon < -69.2 && lat > -3.2 && lat < -1
+
+it('no muestra caseríos donde viven pueblos indígenas en aislamiento', async () => {
+  const response = await app.inject('/api/settlements')
   expect(response.statusCode).toBe(200)
-  const { features } = response.json()[key] as { features: { geometry: { coordinates: [number, number] } }[] }
+  const { features } = response.json().settlements as { features: { geometry: { coordinates: [number, number] } }[] }
   expect(features.length).toBeGreaterThan(0)
-  // Río Puré, donde viven pueblos indígenas en aislamiento.
-  const inside = features.filter(({ geometry: { coordinates: [lon, lat] } }) => lon > -71.3 && lon < -69.2 && lat > -3.2 && lat < -1)
-  expect(inside).toEqual([])
+  expect(features.filter((f) => inRioPure(...f.geometry.coordinates))).toEqual([])
+})
+
+it('entrega edificios de los departamentos, también sin los territorios protegidos', async () => {
+  const response = await app.inject('/api/buildings')
+  expect(response.statusCode).toBe(200)
+  const { departments, rows } = response.json() as { departments: string[]; rows: [number, number, number][] }
+  expect(departments.length).toBeGreaterThanOrEqual(30)
+  expect(rows.every(([, , department]) => departments[department] !== undefined)).toBe(true)
+  expect(rows.filter(([lon, lat]) => inRioPure(lon, lat))).toEqual([])
 })

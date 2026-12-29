@@ -1,9 +1,11 @@
-numpy
-scipy
-pandas
-scikit-learn
-rasterio
+# Versiones fijas: los modelos guardados solo abren con las mismas.
+joblib==1.6.0
+numpy==2.6.0
+pandas==3.1.2
+rasterio==1.5.2
+scikit-learn==1.10.0
+scipy==1.18.1
+torch==2.16.0
+pytest
 requests
 s2sphere
-torch
-pytest
