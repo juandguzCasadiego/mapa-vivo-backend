@@ -1,6 +1,7 @@
 """Edificios solos en cada departamento de Colombia.
 
     python ml/colombia.py entrenar   busca los edificios y entrena los modelos (una vez)
+    python ml/colombia.py completar  busca más pasadas para los edificios que nadie ha visto
     python ml/colombia.py diario     revisa las pasadas nuevas del satélite (todos los días)
 """
 
@@ -25,7 +26,7 @@ from sklearn.preprocessing import StandardScaler
 
 import candidatos
 from modelos import SEMILLA, Red, RedEntrenada
-from pasadas import PUNTOS_MINIMOS, Pasada, buscar_pasadas, leer_parches, normalizar_parches, rasgos_parche
+from pasadas import PUNTOS_MINIMOS, Pasada, buscar_pasadas, leer_parches, normalizar_parches, rasgos_parche, ubicar
 
 DATOS = Path(__file__).parent.parent / "data"
 MODELO = Path(__file__).parent / "modelo"
@@ -36,6 +37,7 @@ FALSOS_ALTA, FALSOS_MEDIA = 0.02, 0.15
 PESO_NUEVO = 0.4
 DIAS_BUSQUEDA = 6
 MINUTOS_DIARIOS = 25
+PASADAS_PARA_COMPLETAR = 14
 PASADAS_POR_CUADRO = 3
 PLIEGUES = 5
 VACIOS_POR_EDIFICIO = 2
@@ -320,5 +322,46 @@ def diario(hoy: datetime) -> None:
     REVISADAS.write_text(json.dumps(vigentes, indent=0, sort_keys=True) + "\n")
 
 
+def completar(hoy: datetime) -> None:
+    """Recorre más pasadas del año donde quedan edificios sin ver."""
+    tabla, resumen = leer_tabla(), json.loads(RESUMEN.read_text())
+    antes = len(tabla)
+    conjunto = Conjunto.cargar()
+    lon, lat = tabla.lon.to_numpy(), tabla.lat.to_numpy()
+    falta = tabla.falsos.isna().to_numpy()
+    print(f"{falta.sum()} edificios sin ver", flush=True)
+    por_cuadro: dict[str, list[Pasada]] = {}
+    for pasada in sorted(buscar_pasadas(datetime(hoy.year, 1, 1, tzinfo=timezone.utc), hoy), key=lambda p: p.nubes):
+        por_cuadro.setdefault(pasada.cuadro, []).append(pasada)
+
+    def leer_cuadro(pasadas: list[Pasada]):
+        partes, quedan = [], falta.copy()
+        for pasada in pasadas[:PASADAS_PARA_COMPLETAR]:
+            try:
+                dentro = ubicar(pasada, lon, lat)[0]
+                if not quedan[dentro].any():
+                    break
+                indice, parches = leer_parches(pasada, lon, lat)
+            except Exception as error:
+                print(f"  {pasada.id}: {error}", flush=True)
+                continue
+            nuevo = quedan[indice]
+            if nuevo.any():
+                partes.append((indice[nuevo], normalizar_parches(parches[nuevo], parches), pasada.fecha))
+                quedan[indice] = False
+        return partes
+
+    with ThreadPoolExecutor(3) as hilos:
+        for tarea in as_completed([hilos.submit(leer_cuadro, p) for p in por_cuadro.values()]):
+            for indice, parches, fecha in tarea.result():
+                sirve = falta[indice]
+                if sirve.any():
+                    anotar(tabla, indice[sirve], conjunto.falsos(parches[sirve]), fecha)
+                    falta[indice] = False
+    print(f"{falta.sum()} siguen sin ver", flush=True)
+    validar(tabla, antes)
+    guardar(tabla, resumen, hoy)
+
+
 if __name__ == "__main__":
-    {"entrenar": entrenar, "diario": diario}[sys.argv[1]](datetime.now(timezone.utc))
+    {"entrenar": entrenar, "completar": completar, "diario": diario}[sys.argv[1]](datetime.now(timezone.utc))

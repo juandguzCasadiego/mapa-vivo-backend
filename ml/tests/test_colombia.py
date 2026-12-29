@@ -135,6 +135,13 @@ def test_entrena_guarda_y_revisa_un_dia(pasada_falsa, tmp_path, monkeypatch):
     al_dia = despues[despues.revisado == "2026-12-27"]
     assert len(al_dia) > 80 and (al_dia.falsos < 0.5).mean() > 0.9
     assert (al_dia.visto == "2026-12-27").mean() > 0.7
+    # Los que nadie vio se buscan en otras pasadas del año, sin tocar los demás.
+    sin_ver = despues.assign(falsos=despues.falsos.where(despues.id > 60))
+    colombia.guardar(sin_ver, {"departamentos": {}}, HOY)
+    colombia.completar(HOY)
+    completa = colombia.leer_tabla()
+    assert completa.falsos[:60].notna().sum() > 40
+    assert completa.falsos[60:].equals(despues.falsos[60:])
     assert colombia.REVISADAS.read_text().split() == ["{", '"S7":', '"2026-12-27"', "}"]
 
 

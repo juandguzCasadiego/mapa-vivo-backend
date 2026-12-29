@@ -85,19 +85,23 @@ def leer_bloques(url: str, filas: np.ndarray, columnas: np.ndarray, lado: int) -
     return np.stack([lienzo[f : f + lado, c : c + lado] for f, c in zip(filas, columnas)])
 
 
-def leer_parches(pasada: Pasada, lon: np.ndarray, lat: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Índices de los puntos que se ven sin nubes, y sus parches de reflectancia."""
-    nada = np.empty(0, int), np.empty((0, len(BANDAS), PARCHE, PARCHE), np.float32)
+def ubicar(pasada: Pasada, lon: np.ndarray, lat: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Índice, fila y columna de los puntos cuyo parche cabe en la pasada."""
     with rasterio.open(pasada.recursos["blue"]) as fuente:
         crs, matriz, (alto, ancho) = fuente.crs, fuente.transform, fuente.shape
     xs, ys = (np.array(v) for v in transform("EPSG:4326", crs, lon.tolist(), lat.tolist()))
     columna = np.floor((xs - matriz.c) / 10).astype(int)
     fila = np.floor((matriz.f - ys) / 10).astype(int)
     dentro = (fila >= MITAD) & (columna >= MITAD) & (fila < alto - MITAD - 2) & (columna < ancho - MITAD - 2)
-    indice = np.flatnonzero(dentro)
+    return np.flatnonzero(dentro), fila[dentro] - MITAD, columna[dentro] - MITAD
+
+
+def leer_parches(pasada: Pasada, lon: np.ndarray, lat: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Índices de los puntos que se ven sin nubes, y sus parches de reflectancia."""
+    nada = np.empty(0, int), np.empty((0, len(BANDAS), PARCHE, PARCHE), np.float32)
+    indice, fila, columna = ubicar(pasada, lon, lat)
     if len(indice) == 0:
         return nada
-    fila, columna = fila[dentro] - MITAD, columna[dentro] - MITAD
     clase = leer_bloques(pasada.recursos["scl"], fila // 2, columna // 2, MITAD)
     limpio = np.isin(clase, VISIBLE)
     # El centro debe verse del todo, y casi todo lo que lo rodea.
