@@ -1,4 +1,7 @@
+import { createReadStream } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { createInterface } from 'node:readline'
+import { setImmediate as nextTurn } from 'node:timers/promises'
 
 /** Un edificio en una lista corta, porque son miles y viajan en cada visita. */
 export type BuildingRow = [
@@ -13,31 +16,62 @@ export type BuildingRow = [
   seen: string | null,
 ]
 
-export interface Buildings {
-  summary: unknown
-  departments: string[]
-  rows: BuildingRow[]
+export interface Department {
+  name: string
+  count: number
+  bounds: [west: number, south: number, east: number, north: number]
 }
 
-const COLUMNS = 'id,lon,lat,departamento,area,vecino,selva,falsos,revisado,visto'
+export interface Buildings {
+  total: number
+  departments: Department[]
+  /** Muestra repartida por todo el país, para ver de lejos. */
+  sample: BuildingRow[]
+  /** Todos los edificios de cada cuadro de medio grado, ya escritos como JSON. */
+  areas: Map<string, Buffer>
+}
+
+export const AREA_DEGREES = 0.5
+const COLUMNS = 'id,lon,lat,departamento,area,vecino,selva,falsos,revisado,visto,muestra'
+const ROWS_PER_TURN = 2000
 const file = (name: string) => new URL(`../data/${name}`, import.meta.url)
 
+export function areaKey(lon: number, lat: number): string {
+  return `${Math.floor(lon / AREA_DEGREES)}/${Math.floor(lat / AREA_DEGREES)}`
+}
+
 /** Los nombres de departamento no llevan comas, así que basta con separar por comas. */
-export function parseBuildings(csv: string): Omit<Buildings, 'summary'> {
-  const [header, ...lines] = csv.trim().split(/\r?\n/)
-  if (header !== COLUMNS) throw new Error(`Columnas inesperadas en colombia.csv: ${header}`)
-  const departments: string[] = []
+export async function indexBuildings(lines: AsyncIterable<string>): Promise<Buildings> {
+  const departments: Department[] = []
+  const position = new Map<string, number>()
+  const sample: BuildingRow[] = []
+  const parts = new Map<string, string[]>()
   const number = (text: string) => (text === '' ? null : Number(text))
-  const rows = lines.map((line): BuildingRow => {
-    const [, lon, lat, department, area, neighbor, forest, chance, checked, seen] = line.split(',') as [
-      string, string, string, string, string, string, string, string, string, string,
+  let total = -1
+  for await (const line of lines) {
+    if (total++ < 0) {
+      if (line !== COLUMNS) throw new Error(`Columnas inesperadas en colombia.csv: ${line}`)
+      continue
+    }
+    if (line === '') continue
+    const [, lonText, latText, name, area, neighbor, forest, chance, checked, seen, inSample] = line.split(',') as [
+      string, string, string, string, string, string, string, string, string, string, string,
     ]
-    let index = departments.indexOf(department)
-    if (index < 0) index = departments.push(department) - 1
+    const lon = Number(lonText)
+    const lat = Number(latText)
+    let index = position.get(name)
+    if (index === undefined) {
+      index = departments.push({ name, count: 0, bounds: [lon, lat, lon, lat] }) - 1
+      position.set(name, index)
+    }
+    const department = departments[index]!
+    const [west, south, east, north] = department.bounds
+    department.count++
+    department.bounds = [Math.min(west, lon), Math.min(south, lat), Math.max(east, lon), Math.max(north, lat)]
     const share = number(forest)
-    return [
-      Number(lon),
-      Number(lat),
+    const row: BuildingRow = [
+      lon,
+      lat,
       index,
       Number(area),
       Number(neighbor),
@@ -46,16 +80,28 @@ export function parseBuildings(csv: string): Omit<Buildings, 'summary'> {
       checked || null,
       seen || null,
     ]
-  })
-  return { departments, rows }
+    if (inSample === '1') sample.push(row)
+    const key = areaKey(lon, lat)
+    const list = parts.get(key)
+    if (list) list.push(JSON.stringify(row))
+    else parts.set(key, [JSON.stringify(row)])
+    // Son cientos de miles de filas: hay que dejar responder a los demás.
+    if (total % ROWS_PER_TURN === 0) await nextTurn()
+  }
+  const areas = new Map<string, Buffer>()
+  for (const [key, rows] of parts) areas.set(key, Buffer.from(`{"rows":[${rows.join(',')}]}`))
+  return { total, departments, sample, areas }
 }
 
-let cached: Promise<Buildings> | null = null
+let cached: Promise<Buildings & { summary: unknown }> | null = null
 
 /** La revisión diaria publica una versión nueva, y con ella se reinicia el servidor. */
-export function isolatedBuildings(): Promise<Buildings> {
-  cached ??= Promise.all([readFile(file('colombia.csv'), 'utf8'), readFile(file('colombia-resumen.json'), 'utf8')]).then(
-    ([csv, summary]) => ({ summary: JSON.parse(summary) as unknown, ...parseBuildings(csv) }),
-  )
+export function isolatedBuildings(): Promise<Buildings & { summary: unknown }> {
+  cached ??= (async () => {
+    const summary = JSON.parse(await readFile(file('colombia-resumen.json'), 'utf8')) as unknown
+    // Se abre al final: las líneas que llegan antes de recorrerlas se pierden.
+    const lines = createInterface({ input: createReadStream(file('colombia.csv')), crlfDelay: Infinity })
+    return { summary, ...(await indexBuildings(lines)) }
+  })()
   return cached
 }

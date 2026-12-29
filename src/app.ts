@@ -11,7 +11,7 @@ import { OutOfRangeError } from './geo/utm.js'
 import { UpstreamError } from './lib/http.js'
 import { AbandonedError } from './lib/queue.js'
 import { latestSceneAt } from './sentinel/latest.js'
-import { isolatedBuildings } from './buildings.js'
+import { AREA_DEGREES, isolatedBuildings } from './buildings.js'
 import { detected } from './detections.js'
 import { MAX_ZOOM, MIN_ZOOM, sentinelTile } from './sentinel/tile.js'
 
@@ -67,8 +67,32 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
 
   app.get('/api/buildings', async (_request, reply) => {
     void reply.header('cache-control', 'public, max-age=900')
-    return isolatedBuildings()
+    const { summary, total, departments, sample } = await isolatedBuildings()
+    return { summary, total, areaDegrees: AREA_DEGREES, departments, rows: sample }
   })
+
+  app.get<{ Params: { x: number; y: number } }>(
+    '/api/buildings/:x/:y',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          required: ['x', 'y'],
+          properties: {
+            x: { type: 'integer', minimum: -180 / AREA_DEGREES, maximum: 180 / AREA_DEGREES },
+            y: { type: 'integer', minimum: -90 / AREA_DEGREES, maximum: 90 / AREA_DEGREES },
+          },
+        },
+      },
+    },
+    async ({ params: { x, y } }, reply) => {
+      const { areas } = await isolatedBuildings()
+      return reply
+        .header('cache-control', 'public, max-age=900')
+        .type('application/json; charset=utf-8')
+        .send(areas.get(`${x}/${y}`) ?? '{"rows":[]}')
+    },
+  )
 
   app.get('/api/clouds', async () => ({ layers: await cloudLayers() }))
 

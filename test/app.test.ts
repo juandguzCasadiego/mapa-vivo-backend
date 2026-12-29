@@ -35,11 +35,26 @@ it('no muestra caseríos donde viven pueblos indígenas en aislamiento', async (
   expect(features.filter((f) => inRioPure(...f.geometry.coordinates))).toEqual([])
 })
 
-it('entrega edificios de los departamentos, también sin los territorios protegidos', async () => {
+it('entrega una muestra del país y todos los edificios de cada zona', async () => {
   const response = await app.inject('/api/buildings')
   expect(response.statusCode).toBe(200)
-  const { departments, rows } = response.json() as { departments: string[]; rows: [number, number, number][] }
+  const { total, departments, rows } = response.json() as { total: number; departments: { name: string; count: number }[]; rows: [number, number, number][] }
   expect(departments.length).toBeGreaterThanOrEqual(30)
+  expect(departments.reduce((sum, d) => sum + d.count, 0)).toBe(total)
   expect(rows.every(([, , department]) => departments[department] !== undefined)).toBe(true)
-  expect(rows.filter(([lon, lat]) => inRioPure(lon, lat))).toEqual([])
+  const [lon, lat] = rows[0]!
+  const area = await app.inject(`/api/buildings/${Math.floor(lon / 0.5)}/${Math.floor(lat / 0.5)}`)
+  expect(area.headers['content-type']).toContain('application/json')
+  expect((area.json() as { rows: number[][] }).rows).toContainEqual(rows[0])
+})
+
+it('no entrega edificios donde viven pueblos indígenas en aislamiento', async () => {
+  for (let x = -143; x < -138; x++) {
+    for (let y = -7; y < -2; y++) {
+      const { rows } = (await app.inject(`/api/buildings/${x}/${y}`)).json() as { rows: [number, number][] }
+      expect(rows.filter(([lon, lat]) => inRioPure(lon, lat))).toEqual([])
+    }
+  }
+  expect((await app.inject('/api/buildings/0/0')).json()).toEqual({ rows: [] })
+  expect((await app.inject('/api/buildings/900/0')).statusCode).toBe(400)
 })
