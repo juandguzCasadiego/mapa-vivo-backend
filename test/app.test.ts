@@ -24,3 +24,12 @@ it('entrega la cuadrícula', async () => {
   const response = await app.inject('/api/grid?west=-74.075&south=4.708&east=-74.07&north=4.713&size=100')
   expect(response.json().type).toBe('MultiLineString')
 })
+
+it('entrega los caseríos fuera de los territorios protegidos', async () => {
+  const response = await app.inject('/api/settlements')
+  expect(response.statusCode).toBe(200)
+  const { settlements } = response.json()
+  // Río Puré, donde viven pueblos indígenas en aislamiento.
+  const inside = settlements.features.filter(({ geometry: { coordinates: [lon, lat] } }: { geometry: { coordinates: [number, number] } }) => lon > -71.3 && lon < -69.2 && lat > -3.2 && lat < -1)
+  expect(inside).toEqual([])
+})
