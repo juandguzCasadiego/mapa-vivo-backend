@@ -328,7 +328,7 @@ def completar(hoy: datetime) -> None:
     antes = len(tabla)
     conjunto = Conjunto.cargar()
     lon, lat = tabla.lon.to_numpy(), tabla.lat.to_numpy()
-    falta = tabla.falsos.isna().to_numpy()
+    falta = tabla.falsos.isna().to_numpy(copy=True)
     print(f"{falta.sum()} edificios sin ver", flush=True)
     por_cuadro: dict[str, list[Pasada]] = {}
     for pasada in sorted(buscar_pasadas(datetime(hoy.year, 1, 1, tzinfo=timezone.utc), hoy), key=lambda p: p.nubes):
