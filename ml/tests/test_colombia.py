@@ -153,3 +153,15 @@ def test_no_publica_datos_rotos():
         colombia.validar(tabla, 34)
     with pytest.raises(AssertionError, match="protegido"):
         colombia.validar(tabla.assign(lon=-70.0, lat=-2.0))
+
+
+def test_ampliar_conserva_la_historia():
+    antes = pd.DataFrame({"lon": [-75.1], "lat": [6.2], "falsos": [0.01], "revisado": ["2026-12-25"], "visto": ["2026-12-25"]})
+    solos = pd.DataFrame(
+        {"lon": [-75.100001, -75.3], "lat": [6.200001, 6.4], "departamento": "Antioquia", "area": 40.4, "vecino": 300.2, "selva": 0.914}
+    )
+    tabla = colombia.unir(antes, solos)
+    assert tabla.id.tolist() == [1, 2]
+    assert tabla.muestra.tolist() == [0, 1]
+    assert np.isnan(tabla.falsos[0]) and tabla.falsos[1] == 0.01
+    assert tabla.visto[1] == "2026-12-25"
