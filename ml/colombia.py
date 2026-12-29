@@ -1,12 +1,14 @@
 """Edificios solos en cada departamento de Colombia.
 
     python ml/colombia.py entrenar   busca los edificios y entrena los modelos (una vez)
+    python ml/colombia.py ampliar    trae todos los edificios solos y revisa los que falten
     python ml/colombia.py completar  busca más pasadas para los edificios que nadie ha visto
     python ml/colombia.py diario     revisa las pasadas nuevas del satélite (todos los días)
 """
 
 import json
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
@@ -38,6 +40,10 @@ PESO_NUEVO = 0.4
 DIAS_BUSQUEDA = 6
 MINUTOS_DIARIOS = 25
 PASADAS_PARA_COMPLETAR = 14
+MINUTOS_PARA_COMPLETAR = 270
+# Cuando ya se vio casi todo un cuadro, no vale la pena bajar otra pasada por unos pocos.
+CASI_TODO = 0.03
+LOTE = 3000
 PASADAS_POR_CUADRO = 3
 PLIEGUES = 5
 VACIOS_POR_EDIFICIO = 2
@@ -102,6 +108,18 @@ class Conjunto:
         red.red = Red(red.media.shape[1])
         red.red.load_state_dict(guardado["pesos"])
         return cls(tablas["tablas"], red, tablas["vacios"], tablas["junto"])
+
+
+def evaluar(conjunto: Conjunto, parches: np.ndarray, cuales: np.ndarray, turno: threading.Lock) -> np.ndarray:
+    """Falsos de los parches elegidos, por lotes para no llenar la memoria."""
+    paso = max(1, len(parches) // LOTE)
+    referencia = parches[::paso]
+    partes = []
+    for i in range(0, len(cuales), LOTE):
+        normal = normalizar_parches(parches[cuales[i : i + LOTE]], referencia)
+        with turno:
+            partes.append(conjunto.falsos(normal))
+    return np.concatenate(partes) if partes else np.empty(0)
 
 
 def nivel(falsos: float) -> str:
@@ -202,7 +220,7 @@ def anotar(tabla: pd.DataFrame, indice: np.ndarray, falsos: np.ndarray, fecha: s
 
 
 def leer_tabla() -> pd.DataFrame:
-    return pd.read_csv(TABLA, dtype={"revisado": object, "visto": object})
+    return pd.read_csv(TABLA, dtype={"revisado": object, "visto": object, "departamento": str})
 
 
 def validar(tabla: pd.DataFrame, antes: int | None = None) -> None:
@@ -269,6 +287,7 @@ def entrenar(hoy: datetime) -> None:
             "falsos": np.nan,
             "revisado": pd.Series([None] * len(tabla), dtype=object),
             "visto": pd.Series([None] * len(tabla), dtype=object),
+            "muestra": 1,
         }
     )
     for fecha in np.unique(fechas):
@@ -298,6 +317,7 @@ def diario(hoy: datetime) -> None:
     print(f"{len(nuevas)} pasadas nuevas", flush=True)
     lon, lat = tabla.lon.to_numpy(), tabla.lat.to_numpy()
     tocados: set[int] = set()
+    turno = threading.Lock()
     # De la más vieja a la más nueva, para que quede la fecha más reciente.
     for pasada in sorted(nuevas, key=lambda p: p.fecha):
         if time.time() - inicio > MINUTOS_DIARIOS * 60:
@@ -311,7 +331,7 @@ def diario(hoy: datetime) -> None:
         revisadas[pasada.id] = pasada.fecha
         if len(indice) < PUNTOS_MINIMOS:
             continue
-        anotar(tabla, indice, conjunto.falsos(normalizar_parches(parches, parches)), pasada.fecha)
+        anotar(tabla, indice, evaluar(conjunto, parches, np.arange(len(indice)), turno), pasada.fecha)
         tocados.update(indice.tolist())
         print(f"  {pasada.id}: {len(indice)} edificios, {time.time() - inicio:.0f} s", flush=True)
     validar(tabla, antes)
@@ -334,34 +354,75 @@ def completar(hoy: datetime) -> None:
     for pasada in sorted(buscar_pasadas(datetime(hoy.year, 1, 1, tzinfo=timezone.utc), hoy), key=lambda p: p.nubes):
         por_cuadro.setdefault(pasada.cuadro, []).append(pasada)
 
+    inicio, turno = time.time(), threading.Lock()
+
     def leer_cuadro(pasadas: list[Pasada]):
         partes, quedan = [], falta.copy()
         for pasada in pasadas[:PASADAS_PARA_COMPLETAR]:
+            if time.time() - inicio > MINUTOS_PARA_COMPLETAR * 60:
+                break
             try:
                 dentro = ubicar(pasada, lon, lat)[0]
-                if not quedan[dentro].any():
+                if quedan[dentro].sum() <= CASI_TODO * len(dentro):
                     break
                 indice, parches = leer_parches(pasada, lon, lat)
             except Exception as error:
                 print(f"  {pasada.id}: {error}", flush=True)
                 continue
-            nuevo = quedan[indice]
-            if nuevo.any():
-                partes.append((indice[nuevo], normalizar_parches(parches[nuevo], parches), pasada.fecha))
+            nuevo = np.flatnonzero(quedan[indice])
+            if len(nuevo):
+                partes.append((indice[nuevo], evaluar(conjunto, parches, nuevo, turno), pasada.fecha))
                 quedan[indice] = False
         return partes
 
     with ThreadPoolExecutor(3) as hilos:
-        for tarea in as_completed([hilos.submit(leer_cuadro, p) for p in por_cuadro.values()]):
-            for indice, parches, fecha in tarea.result():
+        tareas = [hilos.submit(leer_cuadro, p) for p in por_cuadro.values()]
+        for hecho, tarea in enumerate(as_completed(tareas), 1):
+            for indice, falsos, fecha in tarea.result():
                 sirve = falta[indice]
                 if sirve.any():
-                    anotar(tabla, indice[sirve], conjunto.falsos(parches[sirve]), fecha)
+                    anotar(tabla, indice[sirve], falsos[sirve], fecha)
                     falta[indice] = False
+            if hecho % 20 == 0:
+                print(f"  {hecho} de {len(tareas)} cuadros, faltan {falta.sum()}, {time.time() - inicio:.0f} s", flush=True)
     print(f"{falta.sum()} siguen sin ver", flush=True)
     validar(tabla, antes)
     guardar(tabla, resumen, hoy)
 
 
+def unir(antes: pd.DataFrame, solos: pd.DataFrame) -> pd.DataFrame:
+    """Suma los edificios nuevos sin perder la historia de los que ya estaban."""
+    nuevos = pd.DataFrame(
+        {
+            "lon": solos.lon.round(5),
+            "lat": solos.lat.round(5),
+            "departamento": solos.departamento,
+            "area": solos.area.round().astype(int),
+            "vecino": solos.vecino.round().astype(int),
+            "selva": solos.selva.astype(float).round(2),
+        }
+    ).drop_duplicates(["lon", "lat"])
+    historia = antes[["lon", "lat", "falsos", "revisado", "visto"]].assign(muestra=1)
+    todos = nuevos.merge(historia, on=["lon", "lat"], how="left")
+    todos["muestra"] = todos.muestra.fillna(0).astype(int)
+    todos = todos.sort_values(["departamento", "lon", "lat"]).reset_index(drop=True)
+    todos.insert(0, "id", np.arange(1, len(todos) + 1))
+    return todos
+
+
+def ampliar(hoy: datetime) -> None:
+    todos = candidatos.descargar_edificios()
+    puntos = candidatos.a_esfera(todos.lon.to_numpy(), todos.lat.to_numpy())
+    solos = candidatos.aislados(todos, cKDTree(puntos), puntos, candidatos.Departamentos())
+    solos["selva"] = candidatos.parte_de_selva(solos.lon.to_numpy(), solos.lat.to_numpy())
+    antes = leer_tabla()
+    tabla = unir(antes, solos)
+    print(f"{len(antes)} edificios antes, {len(tabla)} ahora, {tabla.muestra.sum()} con historia", flush=True)
+    assert tabla.muestra.sum() >= 0.99 * len(antes)
+    validar(tabla)
+    guardar(tabla, json.loads(RESUMEN.read_text()), hoy)
+    completar(hoy)
+
+
 if __name__ == "__main__":
-    {"entrenar": entrenar, "completar": completar, "diario": diario}[sys.argv[1]](datetime.now(timezone.utc))
+    {"entrenar": entrenar, "ampliar": ampliar, "completar": completar, "diario": diario}[sys.argv[1]](datetime.now(timezone.utc))
