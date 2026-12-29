@@ -1,4 +1,4 @@
-name: Caseríos
+name: Entrenar
 on:
   # Tarda más de una hora, así que solo corre a mano.
   workflow_dispatch:
@@ -6,10 +6,10 @@ on:
       programa:
         description: Qué detectar
         type: choice
-        options: [edificios, caserios]
-        default: edificios
+        options: [colombia, caserios]
+        default: colombia
       zonas:
-        description: Cuántas zonas analizar. Vacío para todas
+        description: Cuántas zonas analizar, solo para caseríos. Vacío para todas
         default: ''
 permissions:
   contents: write
@@ -19,10 +19,10 @@ concurrency:
 jobs:
   entrenar:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 350
     env:
       ZONAS: ${{ inputs.zonas }}
-      PROGRAMA: ${{ inputs.programa == 'caserios' && 'entrenar' || 'edificios' }}
+      PROGRAMA: ${{ inputs.programa == 'caserios' && 'entrenar.py' || 'colombia.py entrenar' }}
       GDAL_DISABLE_READDIR_ON_OPEN: EMPTY_DIR
       GDAL_HTTP_MAX_RETRY: '4'
       GDAL_HTTP_RETRY_DELAY: '2'
@@ -36,11 +36,11 @@ jobs:
           cache-dependency-path: ml/requirements.txt
       - run: pip install -r ml/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
       - run: python -m pytest -q ml/tests
-      - run: python "ml/$PROGRAMA.py"
+      - run: python ml/$PROGRAMA
       - name: Guardar los resultados
         run: |
           git config user.name "$(git log -1 --format=%an)"
           git config user.email "$(git log -1 --format=%ae)"
-          git add data
+          git add data ml
           git diff --cached --quiet || git commit -m "Actualiza los datos detectados (generado automáticamente)"
           git push
