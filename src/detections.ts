@@ -23,7 +23,7 @@ async function read(name: string): Promise<Detections> {
 const cached = new Map<string, Promise<Detections>>()
 
 /** Lo que dejó el último entrenamiento. Cambia solo al publicar una versión nueva. */
-export function detected(name: 'caserios' | 'edificios'): Promise<Detections> {
+export function detected(name: 'caserios'): Promise<Detections> {
   let found = cached.get(name)
   if (!found) cached.set(name, (found = read(name)))
   return found
