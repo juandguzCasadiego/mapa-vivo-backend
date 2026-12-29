@@ -62,17 +62,25 @@ Ningún satélite público transmite video del suelo. Sentinel-2 es la imagen ab
 
 Los resultados salen en `GET /api/settlements`.
 
-### Edificios solos
+### Edificios solos en cada departamento
 
-`ml/edificios.py` busca edificios sin ningún otro a menos de 100 m. La ubicación viene de Google Open Buildings (2023), porque en Sentinel-2 una casa ocupa uno o dos píxeles. Los modelos solo indican si en ese punto hay una señal en las imágenes de este año:
+`ml/colombia.py` marca edificios sin ningún otro a menos de 100 m en los 32 departamentos y Bogotá:
 
-- **alta**: solo 2 de cada 100 terrenos vacíos se ven así.
-- **media**: hasta 15 de cada 100.
-- **baja**: no se distingue de un terreno vacío. El edificio puede seguir ahí, tapado por árboles o demasiado pequeño.
+1. **Buscar.** Recorre todos los edificios de Google Open Buildings (2023), separa los que están solos y elige hasta 600 por departamento, repartidos y con prioridad para los que están en selva.
+2. **Entrenar.** Cuatro modelos aprenden a distinguir esos edificios de terrenos vacíos en imágenes Sentinel-2 del año, y se miden en zonas que nunca vieron.
+3. **Revisar cada día.** `Revisión diaria` corre a las 5:20 a. m. de Bogotá. Lee solo las pasadas nuevas, actualiza la señal de los edificios que se ven sin nubes y guarda los datos en `developer` y después en `main`. Si `developer` tiene código sin publicar, a `main` pasan solo los datos.
 
-Los resultados salen en `GET /api/buildings`.
+El satélite pasa por cada lugar cada 2 a 5 días, así que cada mañana cambia una parte del país. La señal indica qué tan raro sería ver lo mismo en un terreno vacío:
 
-Para repetir cualquiera de los dos: Actions > Caseríos > Run workflow.
+- **alta**: solo pasa en 2 de cada 100.
+- **media**: hasta en 15 de cada 100.
+- **baja**: no se distingue. El edificio puede seguir ahí, tapado por árboles o demasiado pequeño.
+
+El proceso no descubre edificios posteriores a 2023: en Sentinel-2 una casa ocupa uno o dos píxeles. En la Amazonia se omiten las construcciones con menos de 5 vecinas en 10 km, porque pueden ser de pueblos en aislamiento.
+
+Los límites departamentales vienen de OpenStreetMap por geoBoundaries (ODbL) y la cobertura de árboles de ESA WorldCover 2021 (CC BY 4.0). Los resultados salen en `GET /api/buildings`.
+
+Para repetir el entrenamiento: Actions > Entrenar > Run workflow.
 
 ## Organización
 
