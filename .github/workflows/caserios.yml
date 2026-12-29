@@ -1,8 +1,6 @@
 name: Caseríos
 on:
-  push:
-    branches: ['feature/deteccion-*']
-    paths: ['ml/**', '.github/workflows/caserios.yml']
+  # Tarda más de una hora, así que solo corre a mano.
   workflow_dispatch:
 permissions:
   contents: write
