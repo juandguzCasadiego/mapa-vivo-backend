@@ -1,0 +1,9 @@
+numpy
+scipy
+pandas
+scikit-learn
+rasterio
+requests
+s2sphere
+torch
+pytest
