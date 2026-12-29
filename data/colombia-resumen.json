@@ -33,101 +33,101 @@
     },
     "Antioquia": {
       "solos": 32244,
-      "marcados": 600,
-      "en_selva": 570,
-      "senal_alta": 366,
-      "revisados_30_dias": 56
+      "marcados": 32244,
+      "en_selva": 10500,
+      "senal_alta": 19507,
+      "revisados_30_dias": 1876
     },
     "Arauca": {
       "solos": 3901,
-      "marcados": 600,
-      "en_selva": 285,
-      "senal_alta": 352,
-      "revisados_30_dias": 466
+      "marcados": 3901,
+      "en_selva": 674,
+      "senal_alta": 2430,
+      "revisados_30_dias": 2792
     },
     "Atlántico": {
       "solos": 1760,
-      "marcados": 600,
-      "en_selva": 299,
-      "senal_alta": 250,
-      "revisados_30_dias": 573
+      "marcados": 1760,
+      "en_selva": 403,
+      "senal_alta": 702,
+      "revisados_30_dias": 1566
     },
     "Bogotá": {
       "solos": 678,
-      "marcados": 600,
+      "marcados": 678,
       "en_selva": 64,
-      "senal_alta": 310,
+      "senal_alta": 348,
       "revisados_30_dias": 1
     },
     "Bolívar": {
       "solos": 10917,
-      "marcados": 600,
-      "en_selva": 484,
-      "senal_alta": 317,
-      "revisados_30_dias": 359
+      "marcados": 10917,
+      "en_selva": 3053,
+      "senal_alta": 5537,
+      "revisados_30_dias": 5332
     },
     "Boyacá": {
       "solos": 30944,
-      "marcados": 600,
-      "en_selva": 514,
-      "senal_alta": 311,
-      "revisados_30_dias": 6
+      "marcados": 30944,
+      "en_selva": 4099,
+      "senal_alta": 13862,
+      "revisados_30_dias": 172
     },
     "Caldas": {
       "solos": 6136,
-      "marcados": 600,
-      "en_selva": 502,
-      "senal_alta": 421,
-      "revisados_30_dias": 11
+      "marcados": 6136,
+      "en_selva": 2780,
+      "senal_alta": 3891,
+      "revisados_30_dias": 23
     },
     "Caquetá": {
       "solos": 9198,
-      "marcados": 600,
-      "en_selva": 489,
-      "senal_alta": 290,
+      "marcados": 9198,
+      "en_selva": 2224,
+      "senal_alta": 4394,
       "revisados_30_dias": 0
     },
     "Casanare": {
       "solos": 5396,
-      "marcados": 600,
-      "en_selva": 309,
-      "senal_alta": 359,
-      "revisados_30_dias": 255
+      "marcados": 5396,
+      "en_selva": 865,
+      "senal_alta": 2991,
+      "revisados_30_dias": 1437
     },
     "Cauca": {
       "solos": 20507,
-      "marcados": 600,
-      "en_selva": 576,
-      "senal_alta": 343,
+      "marcados": 20507,
+      "en_selva": 8770,
+      "senal_alta": 11951,
       "revisados_30_dias": 0
     },
     "Cesar": {
       "solos": 9097,
-      "marcados": 600,
-      "en_selva": 533,
-      "senal_alta": 402,
-      "revisados_30_dias": 591
+      "marcados": 9097,
+      "en_selva": 3448,
+      "senal_alta": 5253,
+      "revisados_30_dias": 9063
     },
     "Chocó": {
       "solos": 1402,
-      "marcados": 600,
-      "en_selva": 461,
-      "senal_alta": 198,
-      "revisados_30_dias": 211
+      "marcados": 1402,
+      "en_selva": 758,
+      "senal_alta": 528,
+      "revisados_30_dias": 475
     },
     "Cundinamarca": {
       "solos": 23686,
-      "marcados": 600,
-      "en_selva": 548,
-      "senal_alta": 349,
-      "revisados_30_dias": 13
+      "marcados": 23686,
+      "en_selva": 7480,
+      "senal_alta": 12802,
+      "revisados_30_dias": 300
     },
     "Córdoba": {
       "solos": 9088,
-      "marcados": 600,
-      "en_selva": 348,
-      "senal_alta": 236,
-      "revisados_30_dias": 57
+      "marcados": 9088,
+      "en_selva": 1247,
+      "senal_alta": 3383,
+      "revisados_30_dias": 592
     },
     "Guainía": {
       "solos": 326,
@@ -138,73 +138,73 @@
     },
     "Guaviare": {
       "solos": 2787,
-      "marcados": 600,
-      "en_selva": 441,
-      "senal_alta": 324,
+      "marcados": 2787,
+      "en_selva": 695,
+      "senal_alta": 1647,
       "revisados_30_dias": 1
     },
     "Huila": {
       "solos": 11275,
-      "marcados": 600,
-      "en_selva": 505,
-      "senal_alta": 447,
+      "marcados": 11275,
+      "en_selva": 5068,
+      "senal_alta": 8412,
       "revisados_30_dias": 0
     },
     "La Guajira": {
       "solos": 7187,
-      "marcados": 600,
-      "en_selva": 254,
-      "senal_alta": 305,
-      "revisados_30_dias": 406
+      "marcados": 7187,
+      "en_selva": 1756,
+      "senal_alta": 3570,
+      "revisados_30_dias": 5727
     },
     "Magdalena": {
       "solos": 8455,
-      "marcados": 600,
-      "en_selva": 347,
-      "senal_alta": 291,
-      "revisados_30_dias": 562
+      "marcados": 8455,
+      "en_selva": 2432,
+      "senal_alta": 4056,
+      "revisados_30_dias": 7528
     },
     "Meta": {
       "solos": 11143,
-      "marcados": 600,
-      "en_selva": 368,
-      "senal_alta": 261,
-      "revisados_30_dias": 86
+      "marcados": 11143,
+      "en_selva": 2096,
+      "senal_alta": 5801,
+      "revisados_30_dias": 925
     },
     "Nariño": {
       "solos": 12884,
-      "marcados": 600,
-      "en_selva": 545,
-      "senal_alta": 298,
-      "revisados_30_dias": 1
+      "marcados": 12884,
+      "en_selva": 5377,
+      "senal_alta": 6583,
+      "revisados_30_dias": 4
     },
     "Norte de Santander": {
       "solos": 14907,
-      "marcados": 600,
-      "en_selva": 544,
-      "senal_alta": 397,
-      "revisados_30_dias": 372
+      "marcados": 14907,
+      "en_selva": 5795,
+      "senal_alta": 8992,
+      "revisados_30_dias": 9358
     },
     "Putumayo": {
       "solos": 8487,
-      "marcados": 600,
-      "en_selva": 541,
-      "senal_alta": 266,
-      "revisados_30_dias": 0
+      "marcados": 8487,
+      "en_selva": 4814,
+      "senal_alta": 3754,
+      "revisados_30_dias": 2
     },
     "Quindío": {
       "solos": 993,
-      "marcados": 600,
-      "en_selva": 397,
-      "senal_alta": 421,
-      "revisados_30_dias": 0
+      "marcados": 993,
+      "en_selva": 472,
+      "senal_alta": 681,
+      "revisados_30_dias": 2
     },
     "Risaralda": {
       "solos": 2166,
-      "marcados": 600,
-      "en_selva": 509,
-      "senal_alta": 427,
-      "revisados_30_dias": 1
+      "marcados": 2166,
+      "en_selva": 1255,
+      "senal_alta": 1561,
+      "revisados_30_dias": 2
     },
     "San Andrés y Providencia": {
       "solos": 20,
@@ -215,31 +215,31 @@
     },
     "Santander": {
       "solos": 24525,
-      "marcados": 600,
-      "en_selva": 532,
-      "senal_alta": 327,
-      "revisados_30_dias": 120
+      "marcados": 24525,
+      "en_selva": 9486,
+      "senal_alta": 12406,
+      "revisados_30_dias": 2309
     },
     "Sucre": {
       "solos": 3694,
-      "marcados": 600,
-      "en_selva": 175,
-      "senal_alta": 287,
-      "revisados_30_dias": 84
+      "marcados": 3694,
+      "en_selva": 414,
+      "senal_alta": 1624,
+      "revisados_30_dias": 220
     },
     "Tolima": {
       "solos": 10682,
-      "marcados": 600,
-      "en_selva": 522,
-      "senal_alta": 385,
-      "revisados_30_dias": 15
+      "marcados": 10682,
+      "en_selva": 4870,
+      "senal_alta": 6184,
+      "revisados_30_dias": 307
     },
     "Valle del Cauca": {
       "solos": 6174,
-      "marcados": 600,
-      "en_selva": 520,
-      "senal_alta": 362,
-      "revisados_30_dias": 0
+      "marcados": 6174,
+      "en_selva": 2233,
+      "senal_alta": 3266,
+      "revisados_30_dias": 1
     },
     "Vaupés": {
       "solos": 316,
@@ -250,20 +250,20 @@
     },
     "Vichada": {
       "solos": 2053,
-      "marcados": 600,
-      "en_selva": 195,
-      "senal_alta": 195,
-      "revisados_30_dias": 73
+      "marcados": 2053,
+      "en_selva": 280,
+      "senal_alta": 754,
+      "revisados_30_dias": 293
     }
   },
-  "marcados": 18501,
+  "marcados": 293467,
   "senal": {
-    "alta": 9944,
-    "media": 4436,
-    "baja": 3600,
-    "sin revisar": 521
+    "alta": 157317,
+    "media": 74114,
+    "baja": 51039,
+    "sin revisar": 10997
   },
-  "actualizado": "2026-12-29T20:16:01Z",
+  "actualizado": "2026-12-29T21:46:48Z",
   "ultima_revision": {
     "pasadas": 55,
     "edificios": 0
