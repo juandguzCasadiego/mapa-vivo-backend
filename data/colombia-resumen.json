@@ -33,7 +33,7 @@
     },
     "Antioquia": {
       "solos": 32244,
-      "marcados": 56899,
+      "marcados": 56897,
       "en_selva": 21554,
       "senal_alta": 27529,
       "revisados_30_dias": 5350
@@ -47,10 +47,10 @@
     },
     "Atlántico": {
       "solos": 1760,
-      "marcados": 2412,
+      "marcados": 2411,
       "en_selva": 634,
       "senal_alta": 773,
-      "revisados_30_dias": 2164
+      "revisados_30_dias": 2163
     },
     "Bogotá": {
       "solos": 678,
@@ -61,10 +61,10 @@
     },
     "Bolívar": {
       "solos": 10917,
-      "marcados": 18386,
+      "marcados": 18384,
       "en_selva": 6011,
       "senal_alta": 7429,
-      "revisados_30_dias": 11170
+      "revisados_30_dias": 11168
     },
     "Boyacá": {
       "solos": 30944,
@@ -75,7 +75,7 @@
     },
     "Caldas": {
       "solos": 6136,
-      "marcados": 9071,
+      "marcados": 9070,
       "en_selva": 4125,
       "senal_alta": 4859,
       "revisados_30_dias": 2704
@@ -103,10 +103,10 @@
     },
     "Cesar": {
       "solos": 9097,
-      "marcados": 14550,
+      "marcados": 14548,
       "en_selva": 5949,
       "senal_alta": 6559,
-      "revisados_30_dias": 14417
+      "revisados_30_dias": 14415
     },
     "Chocó": {
       "solos": 1402,
@@ -117,8 +117,8 @@
     },
     "Cundinamarca": {
       "solos": 23686,
-      "marcados": 34053,
-      "en_selva": 11674,
+      "marcados": 34049,
+      "en_selva": 11673,
       "senal_alta": 15566,
       "revisados_30_dias": 7739
     },
@@ -145,7 +145,7 @@
     },
     "Huila": {
       "solos": 11275,
-      "marcados": 21159,
+      "marcados": 21158,
       "en_selva": 9611,
       "senal_alta": 13473,
       "revisados_30_dias": 63
@@ -166,8 +166,8 @@
     },
     "Meta": {
       "solos": 11143,
-      "marcados": 25503,
-      "en_selva": 6184,
+      "marcados": 25497,
+      "en_selva": 6178,
       "senal_alta": 9608,
       "revisados_30_dias": 4065
     },
@@ -201,7 +201,7 @@
     },
     "Risaralda": {
       "solos": 2166,
-      "marcados": 3636,
+      "marcados": 3635,
       "en_selva": 2258,
       "senal_alta": 2207,
       "revisados_30_dias": 376
@@ -236,7 +236,7 @@
     },
     "Valle del Cauca": {
       "solos": 6174,
-      "marcados": 13668,
+      "marcados": 13664,
       "en_selva": 6170,
       "senal_alta": 6398,
       "revisados_30_dias": 261
@@ -250,17 +250,17 @@
     },
     "Vichada": {
       "solos": 2053,
-      "marcados": 2605,
-      "en_selva": 363,
+      "marcados": 2603,
+      "en_selva": 362,
       "senal_alta": 812,
-      "revisados_30_dias": 876
+      "revisados_30_dias": 875
     }
   },
-  "marcados": 526213,
+  "marcados": 526187,
   "senal": {
     "alta": 231575,
-    "media": 146034,
-    "baja": 127153,
+    "media": 146031,
+    "baja": 127130,
     "sin revisar": 21451
   },
   "actualizado": "2026-12-30T07:09:19Z",

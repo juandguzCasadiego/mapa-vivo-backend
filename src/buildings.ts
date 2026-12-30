@@ -32,7 +32,12 @@ export interface Buildings {
 }
 
 export const AREA_DEGREES = 0.5
-const COLUMNS = 'id,lon,lat,departamento,area,vecino,selva,falsos,revisado,visto,muestra'
+const COLUMNS = 'id,lon,lat,departamento,area,vecino,selva,falsos,revisado,visto,muestra,fuente'
+/**
+ * Microsoft ve casas que Google no tiene, pero también confunde árboles y rocas.
+ * Las suyas solo salen si el satélite muestra algo raro para un terreno vacío.
+ */
+const MAX_CHANCE = 0.15
 const ROWS_PER_TURN = 2000
 const file = (name: string) => new URL(`../data/${name}`, import.meta.url)
 
@@ -48,15 +53,20 @@ export async function indexBuildings(lines: AsyncIterable<string>): Promise<Buil
   const parts = new Map<string, string[]>()
   const number = (text: string) => (text === '' ? null : Number(text))
   let total = -1
+  let hidden = 0
   for await (const line of lines) {
     if (total++ < 0) {
       if (line !== COLUMNS) throw new Error(`Columnas inesperadas en colombia.csv: ${line}`)
       continue
     }
     if (line === '') continue
-    const [, lonText, latText, name, area, neighbor, forest, chance, checked, seen, inSample] = line.split(',') as [
-      string, string, string, string, string, string, string, string, string, string, string,
+    const [, lonText, latText, name, area, neighbor, forest, chance, checked, seen, inSample, source] = line.split(',') as [
+      string, string, string, string, string, string, string, string, string, string, string, string,
     ]
+    if (source === 'microsoft' && (chance === '' || Number(chance) > MAX_CHANCE)) {
+      hidden++
+      continue
+    }
     const lon = Number(lonText)
     const lat = Number(latText)
     let index = position.get(name)
@@ -90,7 +100,7 @@ export async function indexBuildings(lines: AsyncIterable<string>): Promise<Buil
   }
   const areas = new Map<string, Buffer>()
   for (const [key, rows] of parts) areas.set(key, Buffer.from(`{"rows":[${rows.join(',')}]}`))
-  return { total, departments, sample, areas }
+  return { total: total - hidden, departments, sample, areas }
 }
 
 let cached: Promise<Buildings & { summary: unknown }> | null = null

@@ -76,7 +76,9 @@ El satélite pasa por cada lugar cada 2 a 5 días, así que cada mañana cambia 
 - **media**: hasta en 15 de cada 100.
 - **baja**: no se distingue. El edificio puede seguir ahí, tapado por árboles o demasiado pequeño.
 
-El proceso no descubre edificios posteriores a 2023: en Sentinel-2 una casa ocupa uno o dos píxeles. En la Amazonia se omiten las construcciones con menos de 5 vecinas en 10 km, porque pueden ser de pueblos en aislamiento.
+Lo que solo tiene Microsoft se muestra con señal alta o media: en una muestra revisada a ojo, casi ninguno de señal baja era un techo. Los demás siguen en `data/colombia.csv` y aparecen si una imagen nueva los confirma.
+
+El proceso no descubre edificios que no estén en las fuentes: en Sentinel-2 una casa ocupa uno o dos píxeles. En la Amazonia se omiten las construcciones con menos de 5 vecinas en 10 km, porque pueden ser de pueblos en aislamiento.
 
 Los límites departamentales vienen de OpenStreetMap por geoBoundaries (ODbL) y la cobertura de árboles de ESA WorldCover 2021 (CC BY 4.0). `GET /api/buildings` entrega la muestra y los totales. `GET /api/buildings/:x/:y` entrega todos los edificios de un cuadro de medio grado, donde `x` e `y` son la longitud y la latitud divididas por 0,5 y redondeadas hacia abajo.
 

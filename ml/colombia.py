@@ -297,6 +297,7 @@ def entrenar(hoy: datetime) -> None:
             "revisado": pd.Series([None] * len(tabla), dtype=object),
             "visto": pd.Series([None] * len(tabla), dtype=object),
             "muestra": 1,
+            "fuente": tabla.fuente,
         }
     )
     for fecha in np.unique(fechas):
@@ -411,6 +412,7 @@ def unir(antes: pd.DataFrame, solos: pd.DataFrame) -> pd.DataFrame:
             "area": solos.area.round().astype(int),
             "vecino": solos.vecino.round().astype(int),
             "selva": solos.selva.astype(float).round(2),
+            "fuente": solos.fuente,
         }
     ).drop_duplicates(["lon", "lat"])
     historia = antes[["lon", "lat", "falsos", "revisado", "visto", "muestra"]]
@@ -420,6 +422,7 @@ def unir(antes: pd.DataFrame, solos: pd.DataFrame) -> pd.DataFrame:
     todos["muestra"] = todos.muestra.fillna(0).astype(int).where(~pequeno, 1)
     todos = todos.sort_values(["departamento", "lon", "lat"]).reset_index(drop=True)
     todos.insert(0, "id", np.arange(1, len(todos) + 1))
+    todos["fuente"] = todos.pop("fuente")
     return todos
 
 

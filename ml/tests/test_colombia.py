@@ -73,8 +73,8 @@ def test_une_las_dos_fuentes_sin_repetir():
     m = 1 / 111_195
     tabla = lambda xs, areas: pd.DataFrame({"lon": -74.6 + np.array(xs) * m, "lat": 0.0, "area": areas, "conf": 0.9})  # noqa: E731
     google = tabla([0, 300], [40, 40])
-    # El primero ya lo tiene Google, y los dos últimos son pedazos del mismo techo.
-    otra = tabla([12, 60, 900, 905], [44, 50, 17, 32])
+    # El primero ya lo tiene Google, los dos siguientes son pedazos del mismo techo y el último es una laguna.
+    otra = tabla([12, 60, 900, 905, 2000], [44, 50, 17, 32, 9000])
     nuevos = candidatos.sin_repetir(google, otra)
     assert ((nuevos.lon + 74.6) / m).round().tolist() == [60, 905]
 
@@ -263,10 +263,11 @@ def test_no_publica_datos_rotos():
 def test_ampliar_conserva_la_historia():
     antes = pd.DataFrame({"lon": [-75.1], "lat": [6.2], "falsos": [0.01], "revisado": ["2026-12-25"], "visto": ["2026-12-25"], "muestra": [1]})
     solos = pd.DataFrame(
-        {"lon": [-75.100001, -75.3], "lat": [6.200001, 6.4], "departamento": "Antioquia", "area": 40.4, "vecino": 300.2, "selva": 0.914}
+        {"lon": [-75.100001, -75.3], "lat": [6.200001, 6.4], "departamento": "Antioquia", "area": 40.4, "vecino": 300.2, "selva": 0.914, "fuente": "google"}
     )
     tabla = colombia.unir(antes, solos)
     assert tabla.id.tolist() == [1, 2]
+    assert tabla.columns.tolist() == colombia.leer_tabla().columns.tolist()
     assert tabla.muestra.tolist() == [1, 1]
     # En un departamento con muchos edificios, los nuevos no entran a la muestra.
     muchos = pd.concat([solos] + [solos.tail(1).assign(lon=-75.3 - 0.01 * i) for i in range(1, 700)], ignore_index=True)

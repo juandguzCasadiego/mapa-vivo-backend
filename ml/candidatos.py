@@ -50,6 +50,8 @@ AREA_MINIMA_M2 = 15
 GRUPO_MAXIMO = 20
 # Dos fuentes ponen el centro de un mismo techo a pocos metros. Microsoft a veces lo parte en pedazos.
 MISMO_TECHO_M, PEDAZOS_M = 25, 8
+# Los más grandes que solo tiene Microsoft son potreros y lagunas.
+AREA_MAXIMA_M2 = 5000
 PUNTOS_POR_LOTE = 1_000_000
 POR_DEPARTAMENTO = 600
 CELDA_REPARTO = 0.1
@@ -141,7 +143,7 @@ def sin_repetir(google: pd.DataFrame, otra: pd.DataFrame) -> pd.DataFrame:
     """Deja de la otra fuente solo lo que Google no tiene."""
     arbol = cKDTree(a_esfera(google.lon.to_numpy(), google.lat.to_numpy()))
     metros = arbol.query(a_esfera(otra.lon.to_numpy(), otra.lat.to_numpy()), distance_upper_bound=MISMO_TECHO_M, workers=-1)[0]
-    nuevos = otra[~np.isfinite(metros)].sort_values("area", ascending=False).reset_index(drop=True)
+    nuevos = otra[~np.isfinite(metros) & (otra.area <= AREA_MAXIMA_M2)].sort_values("area", ascending=False).reset_index(drop=True)
     pares = cKDTree(a_esfera(nuevos.lon.to_numpy(), nuevos.lat.to_numpy())).query_pairs(PEDAZOS_M, output_type="ndarray")
     # Van del más grande al más pequeño, así que de cada par sobra el segundo.
     return nuevos.drop(index=np.unique(pares[:, 1])).reset_index(drop=True)
@@ -155,6 +157,7 @@ def reunir_edificios() -> pd.DataFrame:
     otra["conf"] = otra.conf.where(otra.conf >= 0, 0.8)
     vistos = pd.read_csv(VISTOS)
     solos = vistos[vistos.edificios == 1].assign(conf=1.0)[["lon", "lat", "area", "conf"]]
+    google["fuente"], solos["fuente"], otra["fuente"] = "google", "foto", "microsoft"
     conocidos = pd.concat([google, solos.astype({"area": np.float32, "conf": np.float32})], ignore_index=True)
     nuevos = sin_repetir(conocidos, otra)
     print(f"{len(google)} edificios de Google y {len(nuevos)} que solo tiene Microsoft", flush=True)
