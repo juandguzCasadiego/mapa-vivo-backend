@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import candidatos  # noqa: E402
 import colombia  # noqa: E402
+import microsoft  # noqa: E402
 from datos import BANDAS  # noqa: E402
 from pasadas import PARCHE, Pasada, leer_parches, normalizar_parches  # noqa: E402
 
@@ -56,7 +57,37 @@ def test_incluye_las_islas_y_la_costa_sin_invadir_a_los_vecinos():
     assert dict(zip(lugares, hallados)) == {k: v[2] for k, v in lugares.items()}
 
 
-def test_junta_de_2_a_5_edificios_y_descarta_los_caserios():
+def test_mide_un_edificio_de_microsoft():
+    lon, lat = -74.6395, -0.1689
+    d = 10 / 111_195
+    anillo = [[lon, lat], [lon + d, lat], [lon + d, lat + d], [lon, lat + d], [lon, lat]]
+    linea = json.dumps({"type": "Feature", "properties": {"height": -1.0, "confidence": -1.0}, "geometry": {"type": "Polygon", "coordinates": [anillo]}})
+    x, y, area, conf = microsoft.medir(linea)
+    assert (round(x - lon - d / 2, 7), round(y - lat - d / 2, 7), conf) == (0, 0, -1)
+    assert area == pytest.approx(100, abs=0.1)
+    oeste, sur, este, norte = microsoft.caja_de("210")
+    assert (oeste, este, norte) == (-90, -45, 0) and sur < -40
+
+
+def test_une_las_dos_fuentes_sin_repetir():
+    m = 1 / 111_195
+    tabla = lambda xs, areas: pd.DataFrame({"lon": -74.6 + np.array(xs) * m, "lat": 0.0, "area": areas, "conf": 0.9})  # noqa: E731
+    google = tabla([0, 300], [40, 40])
+    # El primero ya lo tiene Google, y los dos últimos son pedazos del mismo techo.
+    otra = tabla([12, 60, 900, 905], [44, 50, 17, 32])
+    nuevos = candidatos.sin_repetir(google, otra)
+    assert ((nuevos.lon + 74.6) / m).round().tolist() == [60, 905]
+
+
+def test_los_vistos_en_foto_estan_en_su_departamento():
+    vistos = pd.read_csv(candidatos.VISTOS)
+    deptos = candidatos.Departamentos()
+    assert [deptos.nombres[n - 1] for n in deptos.de(vistos.lon.to_numpy(), vistos.lat.to_numpy())] == vistos.departamento.tolist()
+    assert not candidatos.protegido(vistos.lon.to_numpy(), vistos.lat.to_numpy()).any()
+
+
+def test_junta_edificios_cercanos_y_descarta_los_caserios(monkeypatch):
+    monkeypatch.setattr(candidatos, "GRUPO_MAXIMO", 5)
     m = 1 / 111_195
     par = [(0, 0), (30, 0)]
     # Cada uno está cerca del siguiente, aunque los extremos estén lejos entre sí.
@@ -87,8 +118,8 @@ def test_no_da_grupos_protegidos_ni_muy_remotos():
 
 def test_guarda_los_grupos_por_zona(tmp_path, monkeypatch):
     monkeypatch.setattr(colombia, "GRUPOS", tmp_path / "grupos")
-    monkeypatch.setattr(colombia, "VISTOS", tmp_path / "vistos.csv")
-    colombia.VISTOS.write_text("lon,lat,departamento,edificios,foto\n-81.47443,12.40001,San Andrés y Providencia,3,2021-04-11\n")
+    monkeypatch.setattr(candidatos, "VISTOS", tmp_path / "vistos.csv")
+    candidatos.VISTOS.write_text("lon,lat,departamento,edificios,foto\n-81.47443,12.40001,San Andrés y Providencia,3,2021-04-11\n")
     tabla = pd.DataFrame({"lon": [-75.1], "lat": [6.2], "departamento": ["Antioquia"], "edificios": [2], "area": [80.4]})
     colombia.guardar_grupos(tabla, HOY)
     assert json.loads((tmp_path / "grupos" / "-163_24.json").read_text()) == {"rows": [[-81.47443, 12.40001, 1, 3, None, "2021-04-11"]]}
