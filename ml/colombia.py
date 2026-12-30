@@ -1,12 +1,13 @@
 """Edificios solos en cada departamento de Colombia.
 
     python ml/colombia.py entrenar   busca los edificios y entrena los modelos (una vez)
-    python ml/colombia.py ampliar    trae todos los edificios solos y revisa los que falten
+    python ml/colombia.py ampliar    trae todos los edificios solos, los grupos pequeños y revisa todo otra vez
     python ml/colombia.py completar  busca más pasadas para los edificios que nadie ha visto
     python ml/colombia.py diario     revisa las pasadas nuevas del satélite (todos los días)
 """
 
 import json
+import shutil
 import sys
 import threading
 import time
@@ -33,6 +34,10 @@ from pasadas import PUNTOS_MINIMOS, Pasada, buscar_pasadas, leer_parches, normal
 DATOS = Path(__file__).parent.parent / "data"
 MODELO = Path(__file__).parent / "modelo"
 TABLA, RESUMEN, REVISADAS = DATOS / "colombia.csv", DATOS / "colombia-resumen.json", DATOS / "colombia-pasadas.json"
+GRUPOS = DATOS / "grupos"
+# Lugares que no están en los datos de Google y que alguien reconoció en una foto.
+VISTOS = Path(__file__).parent / "insumos" / "vistos.csv"
+GRADOS_POR_ARCHIVO = 0.5
 # Parte de los terrenos vacíos que alcanza una señal igual por casualidad.
 FALSOS_ALTA, FALSOS_MEDIA = 0.02, 0.15
 # La señal nueva pesa menos que la historia, para que un mal día no borre un edificio.
@@ -215,8 +220,10 @@ def anotar(tabla: pd.DataFrame, indice: np.ndarray, falsos: np.ndarray, fecha: s
     antes = tabla.loc[indice, "falsos"].to_numpy()
     mezcla = np.where(np.isnan(antes), falsos, (1 - PESO_NUEVO) * antes + PESO_NUEVO * falsos)
     tabla.loc[indice, "falsos"] = np.round(mezcla, 3)
-    tabla.loc[indice, "revisado"] = fecha
-    tabla.loc[indice[falsos <= FALSOS_ALTA], "visto"] = fecha
+    # Al repasar se leen pasadas viejas, que no deben tapar una fecha más nueva.
+    visto = indice[falsos <= FALSOS_ALTA]
+    for columna, cuales in (("revisado", indice), ("visto", visto)):
+        tabla.loc[cuales, columna] = [max(f, fecha) if isinstance(f, str) else fecha for f in tabla.loc[cuales, columna]]
 
 
 def leer_tabla() -> pd.DataFrame:
@@ -342,14 +349,16 @@ def diario(hoy: datetime) -> None:
     REVISADAS.write_text(json.dumps(vigentes, indent=0, sort_keys=True) + "\n")
 
 
-def completar(hoy: datetime) -> None:
-    """Recorre más pasadas del año donde quedan edificios sin ver."""
+def completar(hoy: datetime, todo: bool = False) -> None:
+    """Recorre más pasadas del año donde quedan edificios sin ver, o para verlos todos otra vez."""
     tabla, resumen = leer_tabla(), json.loads(RESUMEN.read_text())
     antes = len(tabla)
     conjunto = Conjunto.cargar()
     lon, lat = tabla.lon.to_numpy(), tabla.lat.to_numpy()
-    falta = tabla.falsos.isna().to_numpy(copy=True)
-    print(f"{falta.sum()} edificios sin ver", flush=True)
+    falta = np.ones(len(tabla), bool) if todo else tabla.falsos.isna().to_numpy(copy=True)
+    # Volver a mirar la misma imagen no dice nada nuevo.
+    usadas = tabla.revisado.where(tabla.falsos.notna()).fillna("").to_numpy(copy=True)
+    print(f"{falta.sum()} edificios por ver", flush=True)
     por_cuadro: dict[str, list[Pasada]] = {}
     for pasada in sorted(buscar_pasadas(datetime(hoy.year, 1, 1, tzinfo=timezone.utc), hoy), key=lambda p: p.nubes):
         por_cuadro.setdefault(pasada.cuadro, []).append(pasada)
@@ -369,10 +378,10 @@ def completar(hoy: datetime) -> None:
             except Exception as error:
                 print(f"  {pasada.id}: {error}", flush=True)
                 continue
-            nuevo = np.flatnonzero(quedan[indice])
+            nuevo = np.flatnonzero(quedan[indice] & (usadas[indice] != pasada.fecha))
             if len(nuevo):
                 partes.append((indice[nuevo], evaluar(conjunto, parches, nuevo, turno), pasada.fecha))
-                quedan[indice] = False
+                quedan[indice[nuevo]] = False
         return partes
 
     with ThreadPoolExecutor(3) as hilos:
@@ -402,26 +411,62 @@ def unir(antes: pd.DataFrame, solos: pd.DataFrame) -> pd.DataFrame:
             "selva": solos.selva.astype(float).round(2),
         }
     ).drop_duplicates(["lon", "lat"])
-    historia = antes[["lon", "lat", "falsos", "revisado", "visto"]].assign(muestra=1)
+    historia = antes[["lon", "lat", "falsos", "revisado", "visto", "muestra"]]
     todos = nuevos.merge(historia, on=["lon", "lat"], how="left")
-    todos["muestra"] = todos.muestra.fillna(0).astype(int)
+    # Los departamentos con pocos edificios se ven completos también de lejos.
+    pequeno = todos.groupby("departamento").lon.transform("size") <= candidatos.POR_DEPARTAMENTO
+    todos["muestra"] = todos.muestra.fillna(0).astype(int).where(~pequeno, 1)
     todos = todos.sort_values(["departamento", "lon", "lat"]).reset_index(drop=True)
     todos.insert(0, "id", np.arange(1, len(todos) + 1))
     return todos
 
 
+def guardar_grupos(grupos: pd.DataFrame, hoy: datetime) -> None:
+    """Un archivo por cada cuadro de medio grado, para que el servidor lea solo lo que le piden."""
+    grupos = pd.concat([grupos.assign(foto=None), pd.read_csv(VISTOS).assign(area=0)], ignore_index=True)
+    assert not candidatos.protegido(grupos.lon.to_numpy(), grupos.lat.to_numpy()).any(), "Hay grupos en un territorio protegido"
+    shutil.rmtree(GRUPOS, ignore_errors=True)
+    GRUPOS.mkdir(parents=True)
+    nombres = sorted(grupos.departamento.unique())
+    # Se redondea antes de repartir, para que cada punto quede en el archivo de su cuadro.
+    tabla = pd.DataFrame(
+        {
+            "lon": grupos.lon.round(5),
+            "lat": grupos.lat.round(5),
+            "departamento": grupos.departamento.map(nombres.index),
+            "edificios": grupos.edificios.astype(int),
+            "area": grupos.area.round().astype(int),
+            "foto": grupos.foto,
+        }
+    ).sort_values(["lon", "lat"])
+    x, y = (np.floor(tabla[c] / GRADOS_POR_ARCHIVO).astype(int) for c in ("lon", "lat"))
+    zonas = []
+    for (i, j), zona in tabla.groupby([x.to_numpy(), y.to_numpy()]):
+        zonas.append(f"{i}/{j}")
+        # Los vistos en una foto llevan su fecha en vez del área.
+        filas = [[*f[:4], None, f[5]] if isinstance(f[5], str) else list(f[:5]) for f in zona.itertuples(index=False, name=None)]
+        (GRUPOS / f"{i}_{j}.json").write_text(json.dumps({"rows": filas}, separators=(",", ":")) + "\n")
+    indice = {"total": len(tabla), "actualizado": hoy.strftime("%Y-%m-%dT%H:%M:%SZ"), "departamentos": nombres, "zonas": zonas}
+    (GRUPOS / "indice.json").write_text(json.dumps(indice, ensure_ascii=False, indent=2) + "\n")
+    print(f"{len(tabla)} grupos pequeños: {grupos.edificios.value_counts().sort_index().to_dict()}", flush=True)
+
+
 def ampliar(hoy: datetime) -> None:
     todos = candidatos.descargar_edificios()
     puntos = candidatos.a_esfera(todos.lon.to_numpy(), todos.lat.to_numpy())
-    solos = candidatos.aislados(todos, cKDTree(puntos), puntos, candidatos.Departamentos())
+    arbol, deptos = cKDTree(puntos), candidatos.Departamentos()
+    guardar_grupos(candidatos.grupos(todos, arbol, puntos, deptos), hoy)
+    solos = candidatos.aislados(todos, arbol, puntos, deptos)
+    del todos, puntos, arbol
     solos["selva"] = candidatos.parte_de_selva(solos.lon.to_numpy(), solos.lat.to_numpy())
     antes = leer_tabla()
     tabla = unir(antes, solos)
-    print(f"{len(antes)} edificios antes, {len(tabla)} ahora, {tabla.muestra.sum()} con historia", flush=True)
-    assert tabla.muestra.sum() >= 0.99 * len(antes)
+    print(f"{len(antes)} edificios antes, {len(tabla)} ahora, {tabla.falsos.notna().sum()} con historia", flush=True)
+    assert len(tabla) >= len(antes)
+    assert tabla.falsos.notna().sum() >= 0.99 * antes.falsos.notna().sum()
     validar(tabla)
     guardar(tabla, json.loads(RESUMEN.read_text()), hoy)
-    completar(hoy)
+    completar(hoy, todo=True)
 
 
 if __name__ == "__main__":

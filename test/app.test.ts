@@ -48,6 +48,25 @@ it('entrega una muestra del país y todos los edificios de cada zona', async () 
   expect((area.json() as { rows: number[][] }).rows).toContainEqual(rows[0])
 })
 
+it('entrega los grupos pequeños por zona', async () => {
+  const index = (await app.inject('/api/groups')).json() as { total: number; departamentos: string[]; zonas: string[] }
+  expect(index.departamentos.length).toBeGreaterThanOrEqual(30)
+  let total = 0
+  for (const zone of index.zonas) {
+    const { rows } = (await app.inject(`/api/groups/${zone}`)).json() as { rows: [number, number, number, number, number][] }
+    total += rows.length
+    expect(rows.every(([lon, lat, department, roofs]) => !inRioPure(lon, lat) && !!index.departamentos[department] && roofs >= 2 && roofs <= 5)).toBe(true)
+  }
+  expect(total).toBe(index.total)
+  expect((await app.inject('/api/groups/0/0')).json()).toEqual({ rows: [] })
+  expect((await app.inject('/api/groups/900/0')).statusCode).toBe(400)
+})
+
+it('incluye Cayo Bolívar, que solo se conoce por una foto', async () => {
+  const { rows } = (await app.inject('/api/groups/-163/24')).json() as { rows: unknown[][] }
+  expect(rows).toContainEqual([-81.47443, 12.40001, expect.any(Number), 3, null, '2021-04-11'])
+})
+
 it('no entrega edificios donde viven pueblos indígenas en aislamiento', async () => {
   for (let x = -143; x < -138; x++) {
     for (let y = -7; y < -2; y++) {

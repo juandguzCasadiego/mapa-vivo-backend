@@ -13,11 +13,20 @@ import { AbandonedError } from './lib/queue.js'
 import { latestSceneAt } from './sentinel/latest.js'
 import { AREA_DEGREES, isolatedBuildings } from './buildings.js'
 import { detected } from './detections.js'
+import { groupArea, groupIndex } from './groups.js'
 import { MAX_ZOOM, MIN_ZOOM, sentinelTile } from './sentinel/tile.js'
 
 const lon = { type: 'number', minimum: -180, maximum: 180 }
 const lat = { type: 'number', minimum: -90, maximum: 90 }
 const size = { type: 'integer', enum: [10, 50, 100], default: 50 }
+const area = {
+  type: 'object',
+  required: ['x', 'y'],
+  properties: {
+    x: { type: 'integer', minimum: -180 / AREA_DEGREES, maximum: 180 / AREA_DEGREES },
+    y: { type: 'integer', minimum: -90 / AREA_DEGREES, maximum: 90 / AREA_DEGREES },
+  },
+}
 
 function parseView(raw: string): View | null {
   try {
@@ -73,18 +82,7 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
 
   app.get<{ Params: { x: number; y: number } }>(
     '/api/buildings/:x/:y',
-    {
-      schema: {
-        params: {
-          type: 'object',
-          required: ['x', 'y'],
-          properties: {
-            x: { type: 'integer', minimum: -180 / AREA_DEGREES, maximum: 180 / AREA_DEGREES },
-            y: { type: 'integer', minimum: -90 / AREA_DEGREES, maximum: 90 / AREA_DEGREES },
-          },
-        },
-      },
-    },
+    { schema: { params: area } },
     async ({ params: { x, y } }, reply) => {
       const { areas } = await isolatedBuildings()
       return reply
@@ -92,6 +90,21 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
         .type('application/json; charset=utf-8')
         .send(areas.get(`${x}/${y}`) ?? '{"rows":[]}')
     },
+  )
+
+  app.get('/api/groups', async (_request, reply) => {
+    void reply.header('cache-control', 'public, max-age=3600')
+    return { areaDegrees: AREA_DEGREES, ...(await groupIndex()) }
+  })
+
+  app.get<{ Params: { x: number; y: number } }>(
+    '/api/groups/:x/:y',
+    { schema: { params: area } },
+    async ({ params: { x, y } }, reply) =>
+      reply
+        .header('cache-control', 'public, max-age=3600')
+        .type('application/json; charset=utf-8')
+        .send(await groupArea(x, y)),
   )
 
   app.get('/api/clouds', async () => ({ layers: await cloudLayers() }))

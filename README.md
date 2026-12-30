@@ -82,6 +82,14 @@ Los límites departamentales vienen de OpenStreetMap por geoBoundaries (ODbL) y 
 
 Para repetir el entrenamiento: Actions > Entrenar > Run workflow.
 
+### Grupos pequeños
+
+`python ml/colombia.py ampliar` también busca conjuntos de 2 a 5 edificios cercanos entre sí, sin ningún otro a menos de 100 m. Salen solo de los datos de Google, sin comprobarlos en el satélite, y siguen las mismas exclusiones que los edificios solos. `GET /api/groups` entrega el total y las zonas, y `GET /api/groups/:x/:y` los grupos de una zona como `[lon, lat, departamento, edificios, m²]`.
+
+Lo que falta en los datos de Google y alguien reconoce en una foto se anota en `ml/insumos/vistos.csv`. Esas filas llevan la fecha de la foto en vez del área.
+
+Los límites departamentales recortan la costa. `ml/candidatos.py` completa el litoral y las islas, incluidos los cayos de San Andrés, Gorgona y Malpelo.
+
 ## Organización
 
 ```

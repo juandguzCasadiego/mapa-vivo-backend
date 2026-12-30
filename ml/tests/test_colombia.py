@@ -1,3 +1,4 @@
+import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,6 +30,79 @@ def test_ubica_los_33_territorios():
     lat = np.array([4.65, 6.25, 1.25, -4.2, 12.55, 5.0])
     nombres = [deptos.nombres[n - 1] if n else None for n in deptos.de(lon, lat)]
     assert nombres == ["Bogotá", "Antioquia", "Vaupés", "Amazonas", "San Andrés y Providencia", None]
+
+
+def test_incluye_las_islas_y_la_costa_sin_invadir_a_los_vecinos():
+    lugares = {
+        "Cayo Bolívar": (-81.4745, 12.4, "San Andrés y Providencia"),
+        "Albuquerque": (-81.85, 12.17, "San Andrés y Providencia"),
+        "Serrana": (-80.36, 14.29, "San Andrés y Providencia"),
+        "Johnny Cay": (-81.69, 12.5995, "San Andrés y Providencia"),
+        "Buenaventura": (-77.07, 3.89, "Valle del Cauca"),
+        "Bahía Solano": (-77.4, 6.23, "Chocó"),
+        "Gorgona": (-78.18, 2.97, "Cauca"),
+        "Malpelo": (-81.606, 4.002, "Valle del Cauca"),
+        "Islas del Rosario": (-75.75, 10.176, "Bolívar"),
+        "Punta Gallinas": (-71.66, 12.455, "La Guajira"),
+        "Jaqué, Panamá": (-78.16, 7.52, None),
+        "La Palma, Panamá": (-78.14, 8.4, None),
+        "San Lorenzo, Ecuador": (-78.83, 1.28, None),
+        "Paraguaipoa, Venezuela": (-71.96, 11.35, None),
+        "Castilletes, Venezuela": (-71.3, 11.8, None),
+    }
+    deptos = candidatos.Departamentos()
+    lon, lat = (np.array([v[i] for v in lugares.values()]) for i in (0, 1))
+    hallados = [deptos.nombres[n - 1] if n else None for n in deptos.de(lon, lat)]
+    assert dict(zip(lugares, hallados)) == {k: v[2] for k, v in lugares.items()}
+
+
+def test_junta_de_2_a_5_edificios_y_descarta_los_caserios():
+    m = 1 / 111_195
+    par = [(0, 0), (30, 0)]
+    # Cada uno está cerca del siguiente, aunque los extremos estén lejos entre sí.
+    fila = [(5_000 + 90 * i, 0) for i in range(5)]
+    seis = [(10_000 + 90 * i, 0) for i in range(6)]
+    solo = [(15_000, 0)]
+    barrio = [(20_000 + 20 * i, 20 * j) for i in range(5) for j in range(5)] + [(20_170, 0)]
+    dudosos = [(25_000, 0), (25_020, 0)]
+    xy = np.array(par + fila + seis + solo + barrio + dudosos)
+    conf = np.where(xy[:, 0] >= 25_000, 0.66, 0.9)
+    todos = pd.DataFrame({"lon": -75.5 + xy[:, 0] * m / np.cos(np.radians(6.5)), "lat": 6.5 + xy[:, 1] * m, "area": 40.0, "conf": conf})
+    puntos = candidatos.a_esfera(todos.lon.to_numpy(), todos.lat.to_numpy())
+    juntos = candidatos.grupos(todos, cKDTree(puntos), puntos, candidatos.Departamentos())
+    assert sorted(juntos.edificios) == [2, 5]
+    assert sorted(juntos.area) == [80, 200]
+
+
+def test_no_da_grupos_protegidos_ni_muy_remotos():
+    # Un par en Chiribiquete, uno perdido en Guainía y otro en Guainía con más gente cerca.
+    pares = [(-72.8, 0.8), (-69.0, 2.5), (-68.0, 3.6)]
+    lon = np.array([x + d for x, _ in pares for d in (0, 0.0002)] + [-68.0 + 0.01 * i for i in range(1, 7)])
+    lat = np.array([y for _, y in pares for _ in (0, 1)] + [3.6] * 6)
+    todos = pd.DataFrame({"lon": lon, "lat": lat, "area": 40.0, "conf": 0.9})
+    puntos = candidatos.a_esfera(lon, lat)
+    juntos = candidatos.grupos(todos, cKDTree(puntos), puntos, candidatos.Departamentos())
+    assert juntos.lon.round(2).tolist() == [-68.0]
+
+
+def test_guarda_los_grupos_por_zona(tmp_path, monkeypatch):
+    monkeypatch.setattr(colombia, "GRUPOS", tmp_path / "grupos")
+    monkeypatch.setattr(colombia, "VISTOS", tmp_path / "vistos.csv")
+    colombia.VISTOS.write_text("lon,lat,departamento,edificios,foto\n-81.47443,12.40001,San Andrés y Providencia,3,2021-04-11\n")
+    tabla = pd.DataFrame({"lon": [-75.1], "lat": [6.2], "departamento": ["Antioquia"], "edificios": [2], "area": [80.4]})
+    colombia.guardar_grupos(tabla, HOY)
+    assert json.loads((tmp_path / "grupos" / "-163_24.json").read_text()) == {"rows": [[-81.47443, 12.40001, 1, 3, None, "2021-04-11"]]}
+    assert json.loads((tmp_path / "grupos" / "-151_12.json").read_text()) == {"rows": [[-75.1, 6.2, 0, 2, 80]]}
+    assert json.loads((tmp_path / "grupos" / "indice.json").read_text())["departamentos"] == ["Antioquia", "San Andrés y Providencia"]
+
+
+def test_repasar_no_borra_una_fecha_mas_nueva():
+    tabla = pd.DataFrame({"falsos": [0.5, np.nan], "revisado": ["2026-12-01", None], "visto": [None, None]}, dtype=object)
+    tabla["falsos"] = tabla.falsos.astype(float)
+    colombia.anotar(tabla, np.array([0, 1]), np.array([0.0, 0.01]), "2026-08-01")
+    assert tabla.falsos.tolist() == [0.3, 0.01]
+    assert tabla.revisado.tolist() == ["2026-12-01", "2026-08-01"]
+    assert tabla.visto.tolist() == ["2026-08-01", "2026-08-01"]
 
 
 def test_descarta_lo_protegido_y_lo_muy_remoto():
@@ -156,12 +230,15 @@ def test_no_publica_datos_rotos():
 
 
 def test_ampliar_conserva_la_historia():
-    antes = pd.DataFrame({"lon": [-75.1], "lat": [6.2], "falsos": [0.01], "revisado": ["2026-12-25"], "visto": ["2026-12-25"]})
+    antes = pd.DataFrame({"lon": [-75.1], "lat": [6.2], "falsos": [0.01], "revisado": ["2026-12-25"], "visto": ["2026-12-25"], "muestra": [1]})
     solos = pd.DataFrame(
         {"lon": [-75.100001, -75.3], "lat": [6.200001, 6.4], "departamento": "Antioquia", "area": 40.4, "vecino": 300.2, "selva": 0.914}
     )
     tabla = colombia.unir(antes, solos)
     assert tabla.id.tolist() == [1, 2]
-    assert tabla.muestra.tolist() == [0, 1]
+    assert tabla.muestra.tolist() == [1, 1]
+    # En un departamento con muchos edificios, los nuevos no entran a la muestra.
+    muchos = pd.concat([solos] + [solos.tail(1).assign(lon=-75.3 - 0.01 * i) for i in range(1, 700)], ignore_index=True)
+    assert colombia.unir(antes, muchos).muestra.sum() == 1
     assert np.isnan(tabla.falsos[0]) and tabla.falsos[1] == 0.01
     assert tabla.visto[1] == "2026-12-25"

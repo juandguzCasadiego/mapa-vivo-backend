@@ -13,19 +13,39 @@ import requests
 import s2sphere
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
-from scipy.ndimage import uniform_filter
+from scipy.ndimage import distance_transform_edt, uniform_filter
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 from datos import EDIFICIOS
 from zonas import PROTEGIDAS
 
 LIMITES = Path(__file__).parent / "insumos" / "departamentos.geojson"
-CAJA = (-81.8, -4.3, -66.8, 13.5)
+CAJA = (-82.0, -4.3, -66.8, 16.0)
+# Los límites vienen simplificados y recortan la costa. En estas cajas de mar, sin tierra de
+# otros países, cada punto que quede fuera pasa al departamento más cercano.
+COSTAS = [
+    (-77.3, 8.6, -73.1, 11.9),
+    (-73.1, 11.4, -72.0, 12.7),
+    (-72.0, 11.95, -71.0, 12.7),
+    (-79.3, 1.55, -76.5, 7.1),
+]
+# Islas que los límites no traen, o que están más cerca de otro departamento.
+ISLAS = [
+    ("San Andrés y Providencia", (-82.0, 12.0, -81.2, 14.7)),
+    ("San Andrés y Providencia", (-80.6, 13.4, -79.9, 14.6)),
+    ("San Andrés y Providencia", (-80.1, 15.6, -78.4, 16.0)),
+    ("Valle del Cauca", (-81.7, 3.9, -81.5, 4.1)),
+    ("Cauca", (-78.3, 2.85, -78.05, 3.1)),
+]
 PASO_LIMITES = 0.005
 RADIO_TIERRA_M = 6_371_000
 AISLAMIENTO_M = 100
 CONFIANZA_MINIMA = 0.75
 AREA_MINIMA_M2 = 15
+GRUPO_MAXIMO = 5
+PUNTOS_POR_LOTE = 1_000_000
 POR_DEPARTAMENTO = 600
 CELDA_REPARTO = 0.1
 VACIO_M = 200
@@ -53,6 +73,22 @@ class Departamentos:
         self.mapa = rasterize(
             [(r["geometry"], i + 1) for i, r in enumerate(rasgos)], self.forma, transform=matriz, dtype=np.uint8
         )
+        # Primero las islas, para que la costa no se las quede.
+        for nombre, caja in ISLAS:
+            trozo = self.mapa[self.ventana(caja)]
+            trozo[trozo == 0] = self.nombres.index(nombre) + 1
+        fila, columna = distance_transform_edt(self.mapa == 0, return_distances=False, return_indices=True)
+        cercano = self.mapa[fila, columna]
+        for caja in COSTAS:
+            ventana = self.ventana(caja)
+            trozo = self.mapa[ventana]
+            trozo[trozo == 0] = cercano[ventana][trozo == 0]
+
+    def ventana(self, caja: tuple[float, float, float, float]) -> tuple[slice, slice]:
+        oeste, sur, este, norte = caja
+        f0, f1 = round((CAJA[3] - norte) / PASO_LIMITES), round((CAJA[3] - sur) / PASO_LIMITES)
+        c0, c1 = round((oeste - CAJA[0]) / PASO_LIMITES), round((este - CAJA[0]) / PASO_LIMITES)
+        return slice(f0, f1), slice(c0, c1)
 
     def de(self, lon: np.ndarray, lat: np.ndarray) -> np.ndarray:
         """Número de departamento desde 1, o 0 fuera de Colombia."""
@@ -111,6 +147,58 @@ def aislados(todos: pd.DataFrame, arbol: cKDTree, puntos: np.ndarray, deptos: De
     )
     remoto = arbol.query(puntos[elegido], k=VECINOS_AMAZONIA + 1, workers=-1)[0][:, -1] > RADIO_AMAZONIA_M
     return solos[~(remoto & solos.departamento.isin(AMAZONIA).to_numpy())].reset_index(drop=True)
+
+
+def grupos(todos: pd.DataFrame, arbol: cKDTree, puntos: np.ndarray, deptos: Departamentos) -> pd.DataFrame:
+    """Conjuntos de 2 a 5 edificios cercanos entre sí, sin ningún otro a menos de 100 m."""
+    lon, lat = todos.lon.to_numpy(), todos.lat.to_numpy()
+    numero = deptos.de(lon, lat)
+    pocos, desde, hasta = np.zeros(len(todos), bool), [], []
+    dentro = np.flatnonzero((numero > 0) & ~protegido(lon, lat))
+    for inicio in range(0, len(dentro), PUNTOS_POR_LOTE):
+        lote = dentro[inicio : inicio + PUNTOS_POR_LOTE]
+        # El propio edificio, sus vecinos posibles y uno más, que delata un grupo grande.
+        metros, vecinos = arbol.query(puntos[lote], k=GRUPO_MAXIMO + 1, workers=-1)
+        sirve = metros[:, -1] > AISLAMIENTO_M
+        pocos[lote[sirve]] = True
+        fila, columna = np.nonzero(metros[sirve] <= AISLAMIENTO_M)
+        desde.append(lote[sirve][fila])
+        hasta.append(vecinos[sirve][fila, columna])
+    a, b = np.concatenate(desde), np.concatenate(hasta)
+    posicion = np.full(len(todos), -1)
+    miembros = np.flatnonzero(pocos)
+    posicion[miembros] = np.arange(len(miembros))
+    completa = pocos[b]
+    union = coo_matrix(
+        (np.ones(completa.sum(), bool), (posicion[a[completa]], posicion[b[completa]])), (len(miembros),) * 2
+    )
+    cuantos, etiqueta = connected_components(union, directed=False)
+    # Si un miembro toca un edificio con muchos vecinos, es la orilla de algo más grande.
+    roto = np.zeros(cuantos, bool)
+    roto[etiqueta[posicion[a[~completa]]]] = True
+    tabla = pd.DataFrame(
+        {
+            "grupo": etiqueta,
+            "lon": lon[miembros],
+            "lat": lat[miembros],
+            "area": todos.area.to_numpy()[miembros],
+            "seguro": (todos.conf.to_numpy() >= CONFIANZA_MINIMA)[miembros],
+            "numero": numero[miembros],
+        }
+    )
+    juntos = tabla.groupby("grupo").agg(
+        lon=("lon", "mean"), lat=("lat", "mean"), edificios=("lon", "size"), area=("area", "sum"),
+        seguros=("seguro", "sum"), numero=("numero", "first"),
+    )
+    juntos = juntos[~roto & juntos.edificios.between(2, GRUPO_MAXIMO) & (juntos.seguros > 0)]
+    juntos["departamento"] = [deptos.nombres[n - 1] for n in juntos.numero]
+    centro = a_esfera(juntos.lon.to_numpy(), juntos.lat.to_numpy())
+    # La misma regla de los edificios solos, sin contar los del propio grupo.
+    metros = arbol.query(centro, k=GRUPO_MAXIMO + VECINOS_AMAZONIA, workers=-1)[0]
+    otros = metros[np.arange(len(juntos)), juntos.edificios.to_numpy() + VECINOS_AMAZONIA - 1]
+    remoto = (otros > RADIO_AMAZONIA_M) & juntos.departamento.isin(AMAZONIA).to_numpy()
+    fuera = remoto | protegido(juntos.lon.to_numpy(), juntos.lat.to_numpy())
+    return juntos.loc[~fuera, ["lon", "lat", "departamento", "edificios", "area"]].reset_index(drop=True)
 
 
 def parte_de_selva(lon: np.ndarray, lat: np.ndarray) -> np.ndarray:
