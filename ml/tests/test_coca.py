@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -31,3 +32,23 @@ def test_une_los_datos_con_el_mapa():
     assert sin_mapa == ["99999"]
     # La isla que se vuelve un punto desaparece.
     assert len(rasgos[0]["geometry"]["coordinates"]) == 1
+
+
+def contiene(forma, x, y):
+    partes = forma["coordinates"] if forma["type"] == "MultiPolygon" else [forma["coordinates"]]
+    dentro = False
+    for anillo in (a for p in partes for a in p):
+        for (x1, y1), (x2, y2) in zip(anillo, anillo[1:]):
+            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                dentro = not dentro
+    return dentro
+
+
+def test_los_limites_estan_completos():
+    limites = {r["properties"]["MPIO_CCNCT"]: r["geometry"] for r in json.loads(coca.LIMITES.read_text())["features"]}
+    assert len(limites) == 1122
+    # Pueblos y puntos rurales, para notar si a un municipio le falta una parte.
+    lugares = {"52835": [(-78.60, 1.45), (-78.90, 1.60)], "54810": [(-72.735, 8.64)], "19256": [(-76.81, 2.45)],
+               "86568": [(-76.497, 0.505)], "50711": [(-73.76, 3.12)], "91001": [(-69.94, -4.21)], "11001": [(-74.08, 4.61)]}
+    for codigo, puntos in lugares.items():
+        assert all(contiene(limites[codigo], x, y) for x, y in puntos), codigo

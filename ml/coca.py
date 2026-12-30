@@ -14,7 +14,7 @@ import requests
 DATOS = Path(__file__).parent.parent / "data"
 SOCRATA = "https://www.datos.gov.co/resource/{}.json"
 CULTIVOS, INFRAESTRUCTURA = "acs4-3wgp", "s29y-2xjd"
-# Marco Geoestadístico Nacional del DANE, 2018, simplificado.
+# Límites de geoBoundaries (CC BY 4.0) simplificados, con los códigos del DANE.
 LIMITES = Path(__file__).parent / "insumos" / "municipios.geojson"
 MENORES = {"de", "del", "la", "las", "los", "el", "y"}
 
