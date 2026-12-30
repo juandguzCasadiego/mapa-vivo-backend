@@ -18,10 +18,13 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
+import microsoft
 from datos import EDIFICIOS
 from zonas import PROTEGIDAS
 
 LIMITES = Path(__file__).parent / "insumos" / "departamentos.geojson"
+# Lugares que no están en ninguna fuente y que alguien reconoció en una foto.
+VISTOS = Path(__file__).parent / "insumos" / "vistos.csv"
 CAJA = (-82.0, -4.3, -66.8, 16.0)
 # Los límites vienen simplificados y recortan la costa. En estas cajas de mar, sin tierra de
 # otros países, cada punto que quede fuera pasa al departamento más cercano.
@@ -44,7 +47,11 @@ RADIO_TIERRA_M = 6_371_000
 AISLAMIENTO_M = 100
 CONFIANZA_MINIMA = 0.75
 AREA_MINIMA_M2 = 15
-GRUPO_MAXIMO = 5
+GRUPO_MAXIMO = 20
+# Dos fuentes ponen el centro de un mismo techo a pocos metros. Microsoft a veces lo parte en pedazos.
+MISMO_TECHO_M, PEDAZOS_M = 25, 8
+# Los más grandes que solo tiene Microsoft son potreros y lagunas.
+AREA_MAXIMA_M2 = 5000
 PUNTOS_POR_LOTE = 1_000_000
 POR_DEPARTAMENTO = 600
 CELDA_REPARTO = 0.1
@@ -132,6 +139,31 @@ def descargar_edificios() -> pd.DataFrame:
     return tabla.rename(columns={"latitude": "lat", "longitude": "lon", "area_in_meters": "area", "confidence": "conf"})
 
 
+def sin_repetir(google: pd.DataFrame, otra: pd.DataFrame) -> pd.DataFrame:
+    """Deja de la otra fuente solo lo que Google no tiene."""
+    arbol = cKDTree(a_esfera(google.lon.to_numpy(), google.lat.to_numpy()))
+    metros = arbol.query(a_esfera(otra.lon.to_numpy(), otra.lat.to_numpy()), distance_upper_bound=MISMO_TECHO_M, workers=-1)[0]
+    nuevos = otra[~np.isfinite(metros) & (otra.area <= AREA_MAXIMA_M2)].sort_values("area", ascending=False).reset_index(drop=True)
+    pares = cKDTree(a_esfera(nuevos.lon.to_numpy(), nuevos.lat.to_numpy())).query_pairs(PEDAZOS_M, output_type="ndarray")
+    # Van del más grande al más pequeño, así que de cada par sobra el segundo.
+    return nuevos.drop(index=np.unique(pares[:, 1])).reset_index(drop=True)
+
+
+def reunir_edificios() -> pd.DataFrame:
+    """Une los edificios de Google, los de Microsoft y los vistos en fotos."""
+    google = descargar_edificios()
+    # Microsoft casi nunca da la confianza. Su precisión medida en Suramérica es de 95 %.
+    otra = microsoft.descargar(CAJA)
+    otra["conf"] = otra.conf.where(otra.conf >= 0, 0.8)
+    vistos = pd.read_csv(VISTOS)
+    solos = vistos[vistos.edificios == 1].assign(conf=1.0)[["lon", "lat", "area", "conf"]]
+    google["fuente"], solos["fuente"], otra["fuente"] = "google", "foto", "microsoft"
+    conocidos = pd.concat([google, solos.astype({"area": np.float32, "conf": np.float32})], ignore_index=True)
+    nuevos = sin_repetir(conocidos, otra)
+    print(f"{len(google)} edificios de Google y {len(nuevos)} que solo tiene Microsoft", flush=True)
+    return pd.concat([conocidos, nuevos], ignore_index=True)
+
+
 def aislados(todos: pd.DataFrame, arbol: cKDTree, puntos: np.ndarray, deptos: Departamentos) -> pd.DataFrame:
     vecino = arbol.query(puntos, k=2, workers=-1)[0][:, 1]
     numero = deptos.de(todos.lon.to_numpy(), todos.lat.to_numpy())
@@ -150,7 +182,7 @@ def aislados(todos: pd.DataFrame, arbol: cKDTree, puntos: np.ndarray, deptos: De
 
 
 def grupos(todos: pd.DataFrame, arbol: cKDTree, puntos: np.ndarray, deptos: Departamentos) -> pd.DataFrame:
-    """Conjuntos de 2 a 5 edificios cercanos entre sí, sin ningún otro a menos de 100 m."""
+    """Conjuntos de 2 a 20 edificios cercanos entre sí, sin ningún otro a menos de 100 m."""
     lon, lat = todos.lon.to_numpy(), todos.lat.to_numpy()
     numero = deptos.de(lon, lat)
     pocos, desde, hasta = np.zeros(len(todos), bool), [], []

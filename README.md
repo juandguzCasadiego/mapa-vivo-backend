@@ -66,7 +66,7 @@ Los resultados salen en `GET /api/settlements`.
 
 `ml/colombia.py` marca edificios sin ningún otro a menos de 100 m en los 32 departamentos y Bogotá:
 
-1. **Buscar.** Recorre todos los edificios de Google Open Buildings (2023), separa los que están solos y guarda todos. Hasta 600 por departamento forman la muestra que se ve de lejos.
+1. **Buscar.** Une los edificios de Google Open Buildings (2023) con los que solo tiene [Microsoft](https://github.com/microsoft/GlobalMLBuildingFootprints), separa los que están solos y guarda todos. Hasta 600 por departamento forman la muestra que se ve de lejos.
 2. **Entrenar.** Cuatro modelos aprenden a distinguir esos edificios de terrenos vacíos en imágenes Sentinel-2 del año, y se miden en zonas que nunca vieron.
 3. **Revisar cada día.** `Revisión diaria` corre a las 5:20 a. m. de Bogotá. Lee solo las pasadas nuevas, actualiza la señal de los edificios que se ven sin nubes y guarda los datos en `developer` y después en `main`. Si `developer` tiene código sin publicar, a `main` pasan solo los datos.
 
@@ -76,7 +76,9 @@ El satélite pasa por cada lugar cada 2 a 5 días, así que cada mañana cambia 
 - **media**: hasta en 15 de cada 100.
 - **baja**: no se distingue. El edificio puede seguir ahí, tapado por árboles o demasiado pequeño.
 
-El proceso no descubre edificios posteriores a 2023: en Sentinel-2 una casa ocupa uno o dos píxeles. En la Amazonia se omiten las construcciones con menos de 5 vecinas en 10 km, porque pueden ser de pueblos en aislamiento.
+Lo que solo tiene Microsoft se muestra con señal alta o media: en una muestra revisada a ojo, casi ninguno de señal baja era un techo. Los demás siguen en `data/colombia.csv` y aparecen si una imagen nueva los confirma.
+
+El proceso no descubre edificios que no estén en las fuentes: en Sentinel-2 una casa ocupa uno o dos píxeles. En la Amazonia se omiten las construcciones con menos de 5 vecinas en 10 km, porque pueden ser de pueblos en aislamiento.
 
 Los límites departamentales vienen de OpenStreetMap por geoBoundaries (ODbL) y la cobertura de árboles de ESA WorldCover 2021 (CC BY 4.0). `GET /api/buildings` entrega la muestra y los totales. `GET /api/buildings/:x/:y` entrega todos los edificios de un cuadro de medio grado, donde `x` e `y` son la longitud y la latitud divididas por 0,5 y redondeadas hacia abajo.
 
@@ -84,9 +86,9 @@ Para repetir el entrenamiento: Actions > Entrenar > Run workflow.
 
 ### Grupos pequeños
 
-`python ml/colombia.py ampliar` también busca conjuntos de 2 a 5 edificios cercanos entre sí, sin ningún otro a menos de 100 m. Salen solo de los datos de Google, sin comprobarlos en el satélite, y siguen las mismas exclusiones que los edificios solos. `GET /api/groups` entrega el total y las zonas, y `GET /api/groups/:x/:y` los grupos de una zona como `[lon, lat, departamento, edificios, m²]`.
+`python ml/colombia.py ampliar` también busca conjuntos de 2 a 20 edificios cercanos entre sí, sin ningún otro a menos de 100 m. Salen de los datos de Google y Microsoft, sin comprobarlos en el satélite, y siguen las mismas exclusiones que los edificios solos. `GET /api/groups` entrega el total y las zonas, y `GET /api/groups/:x/:y` los grupos de una zona como `[lon, lat, departamento, edificios, m²]`.
 
-Lo que falta en los datos de Google y alguien reconoce en una foto se anota en `ml/insumos/vistos.csv`. Esas filas llevan la fecha de la foto en vez del área.
+Lo que falta en las dos fuentes y alguien reconoce en una foto se anota en `ml/insumos/vistos.csv`. Los grupos anotados ahí llevan la fecha de la foto en vez del área. Para saber por qué un lugar no sale: Actions > Entrenar > `mirar`, con sus coordenadas en `lugares`.
 
 Los límites departamentales recortan la costa. `ml/candidatos.py` completa el litoral y las islas, incluidos los cayos de San Andrés, Gorgona y Malpelo.
 

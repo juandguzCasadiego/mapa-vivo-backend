@@ -1,12 +1,15 @@
 """Edificios solos en cada departamento de Colombia.
 
     python ml/colombia.py entrenar   busca los edificios y entrena los modelos (una vez)
-    python ml/colombia.py ampliar    trae todos los edificios solos, los grupos pequeños y revisa todo otra vez
+    python ml/colombia.py ampliar    trae todos los edificios solos, los grupos pequeños y revisa los que falten
+    python ml/colombia.py mirar      muestra qué hay en los datos de Google cerca de unos puntos (LUGARES="lon,lat lon,lat")
     python ml/colombia.py completar  busca más pasadas para los edificios que nadie ha visto
+    python ml/colombia.py repasar    vuelve a revisar todos los edificios con otra imagen
     python ml/colombia.py diario     revisa las pasadas nuevas del satélite (todos los días)
 """
 
 import json
+import os
 import shutil
 import sys
 import threading
@@ -28,6 +31,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 import candidatos
+import microsoft
 from modelos import SEMILLA, Red, RedEntrenada
 from pasadas import PUNTOS_MINIMOS, Pasada, buscar_pasadas, leer_parches, normalizar_parches, rasgos_parche, ubicar
 
@@ -35,8 +39,6 @@ DATOS = Path(__file__).parent.parent / "data"
 MODELO = Path(__file__).parent / "modelo"
 TABLA, RESUMEN, REVISADAS = DATOS / "colombia.csv", DATOS / "colombia-resumen.json", DATOS / "colombia-pasadas.json"
 GRUPOS = DATOS / "grupos"
-# Lugares que no están en los datos de Google y que alguien reconoció en una foto.
-VISTOS = Path(__file__).parent / "insumos" / "vistos.csv"
 GRADOS_POR_ARCHIVO = 0.5
 # Parte de los terrenos vacíos que alcanza una señal igual por casualidad.
 FALSOS_ALTA, FALSOS_MEDIA = 0.02, 0.15
@@ -261,7 +263,7 @@ def guardar(tabla: pd.DataFrame, resumen: dict, hoy: datetime) -> None:
 def entrenar(hoy: datetime) -> None:
     azar = np.random.default_rng(SEMILLA)
     print("Edificios:", flush=True)
-    todos = candidatos.descargar_edificios()
+    todos = candidatos.reunir_edificios()
     puntos = candidatos.a_esfera(todos.lon.to_numpy(), todos.lat.to_numpy())
     arbol = cKDTree(puntos)
     deptos = candidatos.Departamentos()
@@ -295,6 +297,7 @@ def entrenar(hoy: datetime) -> None:
             "revisado": pd.Series([None] * len(tabla), dtype=object),
             "visto": pd.Series([None] * len(tabla), dtype=object),
             "muestra": 1,
+            "fuente": tabla.fuente,
         }
     )
     for fecha in np.unique(fechas):
@@ -409,6 +412,7 @@ def unir(antes: pd.DataFrame, solos: pd.DataFrame) -> pd.DataFrame:
             "area": solos.area.round().astype(int),
             "vecino": solos.vecino.round().astype(int),
             "selva": solos.selva.astype(float).round(2),
+            "fuente": solos.fuente,
         }
     ).drop_duplicates(["lon", "lat"])
     historia = antes[["lon", "lat", "falsos", "revisado", "visto", "muestra"]]
@@ -418,12 +422,14 @@ def unir(antes: pd.DataFrame, solos: pd.DataFrame) -> pd.DataFrame:
     todos["muestra"] = todos.muestra.fillna(0).astype(int).where(~pequeno, 1)
     todos = todos.sort_values(["departamento", "lon", "lat"]).reset_index(drop=True)
     todos.insert(0, "id", np.arange(1, len(todos) + 1))
+    todos["fuente"] = todos.pop("fuente")
     return todos
 
 
 def guardar_grupos(grupos: pd.DataFrame, hoy: datetime) -> None:
     """Un archivo por cada cuadro de medio grado, para que el servidor lea solo lo que le piden."""
-    grupos = pd.concat([grupos.assign(foto=None), pd.read_csv(VISTOS).assign(area=0)], ignore_index=True)
+    vistos = pd.read_csv(candidatos.VISTOS)
+    grupos = pd.concat([grupos.assign(foto=None), vistos[vistos.edificios > 1].assign(area=0)], ignore_index=True)
     assert not candidatos.protegido(grupos.lon.to_numpy(), grupos.lat.to_numpy()).any(), "Hay grupos en un territorio protegido"
     shutil.rmtree(GRUPOS, ignore_errors=True)
     GRUPOS.mkdir(parents=True)
@@ -452,7 +458,7 @@ def guardar_grupos(grupos: pd.DataFrame, hoy: datetime) -> None:
 
 
 def ampliar(hoy: datetime) -> None:
-    todos = candidatos.descargar_edificios()
+    todos = candidatos.reunir_edificios()
     puntos = candidatos.a_esfera(todos.lon.to_numpy(), todos.lat.to_numpy())
     arbol, deptos = cKDTree(puntos), candidatos.Departamentos()
     guardar_grupos(candidatos.grupos(todos, arbol, puntos, deptos), hoy)
@@ -462,12 +468,44 @@ def ampliar(hoy: datetime) -> None:
     antes = leer_tabla()
     tabla = unir(antes, solos)
     print(f"{len(antes)} edificios antes, {len(tabla)} ahora, {tabla.falsos.notna().sum()} con historia", flush=True)
-    assert len(tabla) >= len(antes)
-    assert tabla.falsos.notna().sum() >= 0.99 * antes.falsos.notna().sum()
+    # Un edificio deja de estar solo si aparece otro cerca. Los que siguen conservan su historia.
+    siguen = antes.merge(tabla[["lon", "lat"]], on=["lon", "lat"])
+    print(f"{len(antes) - len(siguen)} ya no están solos", flush=True)
+    assert len(siguen) >= 0.6 * len(antes)
+    assert tabla.falsos.notna().sum() == siguen.falsos.notna().sum()
     validar(tabla)
     guardar(tabla, json.loads(RESUMEN.read_text()), hoy)
-    completar(hoy, todo=True)
+    completar(hoy)
 
+
+def mirar(hoy: datetime) -> None:
+    """Explica por qué un lugar no está marcado."""
+    fuentes = {"Google": candidatos.descargar_edificios(), "Microsoft": microsoft.descargar(candidatos.CAJA)}
+    arboles = {n: cKDTree(candidatos.a_esfera(t.lon.to_numpy(), t.lat.to_numpy())) for n, t in fuentes.items()}
+    for lugar in os.environ.get("LUGARES", "").split():
+        centro = candidatos.a_esfera(*(np.array([float(v)]) for v in lugar.split(",")))[0]
+        for nombre, arbol in arboles.items():
+            metros, cerca = arbol.query(centro, k=12, distance_upper_bound=200)
+            hay = [(m, fuentes[nombre].iloc[i]) for m, i in zip(metros, cerca) if np.isfinite(m)]
+            texto = ", ".join(f"{m:.0f} m ({f.area:.0f} m², {f.conf:.2f})" for m, f in hay)
+            print(f"{lugar} {nombre}: {texto or 'nada a menos de 200 m'}", flush=True)
+    otra = fuentes["Microsoft"]
+    print("Confianza de Microsoft:", otra.conf.describe().round(2).to_dict(), "sin dato", round(float((otra.conf < 0).mean()), 3))
+    deptos = candidatos.Departamentos()
+    dentro = deptos.de(otra.lon.to_numpy(), otra.lat.to_numpy())
+    metros = arboles["Google"].query(arboles["Microsoft"].data, workers=-1)[0]
+    for limite in (15, 25, 50, 200, 1000):
+        print(f"Microsoft en Colombia: {(dentro > 0).sum()} edificios, {((dentro > 0) & (metros > limite)).sum()} a más de {limite} m de uno de Google")
+
+
+PROGRAMAS = {
+    "entrenar": entrenar,
+    "ampliar": ampliar,
+    "completar": completar,
+    "repasar": lambda hoy: completar(hoy, todo=True),
+    "diario": diario,
+    "mirar": mirar,
+}
 
 if __name__ == "__main__":
-    {"entrenar": entrenar, "ampliar": ampliar, "completar": completar, "diario": diario}[sys.argv[1]](datetime.now(timezone.utc))
+    PROGRAMAS[sys.argv[1]](datetime.now(timezone.utc))

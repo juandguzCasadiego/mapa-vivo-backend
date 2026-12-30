@@ -1,2 +1,6 @@
-lon,lat,departamento,edificios,foto
--81.47443,12.40001,San Andrés y Providencia,3,2021-04-11
+lon,lat,departamento,edificios,area,foto
+-81.47443,12.40001,San Andrés y Providencia,3,,2021-04-11
+-74.59045,-0.18313,Putumayo,1,130,2023-10-07
+-74.65128,-0.17356,Putumayo,1,40,2023-10-07
+-74.65356,-0.17385,Putumayo,1,50,2023-10-07
+-74.68002,-0.17846,Putumayo,1,55,2023-10-07
