@@ -42,8 +42,8 @@
       "solos": 3901,
       "marcados": 8333,
       "en_selva": 1511,
-      "senal_alta": 3990,
-      "revisados_30_dias": 6175
+      "senal_alta": 3980,
+      "revisados_30_dias": 6205
     },
     "Atlántico": {
       "solos": 1760,
@@ -91,8 +91,8 @@
       "solos": 5396,
       "marcados": 11675,
       "en_selva": 2001,
-      "senal_alta": 5266,
-      "revisados_30_dias": 5252
+      "senal_alta": 5248,
+      "revisados_30_dias": 5258
     },
     "Cauca": {
       "solos": 20507,
@@ -133,15 +133,15 @@
       "solos": 326,
       "marcados": 351,
       "en_selva": 196,
-      "senal_alta": 146,
-      "revisados_30_dias": 0
+      "senal_alta": 143,
+      "revisados_30_dias": 17
     },
     "Guaviare": {
       "solos": 2787,
       "marcados": 6003,
       "en_selva": 2076,
-      "senal_alta": 2813,
-      "revisados_30_dias": 2147
+      "senal_alta": 2811,
+      "revisados_30_dias": 2159
     },
     "Huila": {
       "solos": 11275,
@@ -168,8 +168,8 @@
       "solos": 11143,
       "marcados": 25497,
       "en_selva": 6178,
-      "senal_alta": 9608,
-      "revisados_30_dias": 4065
+      "senal_alta": 9605,
+      "revisados_30_dias": 4091
     },
     "Nariño": {
       "solos": 12884,
@@ -245,27 +245,27 @@
       "solos": 316,
       "marcados": 715,
       "en_selva": 619,
-      "senal_alta": 229,
-      "revisados_30_dias": 1
+      "senal_alta": 208,
+      "revisados_30_dias": 216
     },
     "Vichada": {
       "solos": 2053,
       "marcados": 2603,
       "en_selva": 362,
-      "senal_alta": 812,
-      "revisados_30_dias": 875
+      "senal_alta": 748,
+      "revisados_30_dias": 1783
     }
   },
   "marcados": 526187,
   "senal": {
-    "alta": 231575,
-    "media": 146031,
-    "baja": 127130,
-    "sin revisar": 21451
+    "alta": 231454,
+    "media": 146091,
+    "baja": 127208,
+    "sin revisar": 21434
   },
-  "actualizado": "2026-12-30T07:09:19Z",
+  "actualizado": "2026-12-30T14:34:27Z",
   "ultima_revision": {
-    "pasadas": 55,
-    "edificios": 0
+    "pasadas": 179,
+    "edificios": 2624
   }
 }
