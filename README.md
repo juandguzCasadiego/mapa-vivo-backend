@@ -68,7 +68,7 @@ Los resultados salen en `GET /api/settlements`.
 
 1. **Buscar.** Une los edificios de Google Open Buildings (2023) con los que solo tiene [Microsoft](https://github.com/microsoft/GlobalMLBuildingFootprints), separa los que están solos y guarda todos. Hasta 600 por departamento forman la muestra que se ve de lejos.
 2. **Entrenar.** Cuatro modelos aprenden a distinguir esos edificios de terrenos vacíos en imágenes Sentinel-2 del año, y se miden en zonas que nunca vieron.
-3. **Revisar cada día.** `Revisión diaria` corre a las 5:20 a. m. de Bogotá. Lee solo las pasadas nuevas, actualiza la señal de los edificios que se ven sin nubes y guarda los datos en `developer` y después en `main`. Si `developer` tiene código sin publicar, a `main` pasan solo los datos.
+3. **Revisar cada día.** `Revisión diaria` tiene cuatro horarios, desde las 5:23 a. m. de Bogotá, porque GitHub a veces se salta alguno. Solo trabaja el primero que corra. Lee solo las pasadas nuevas, actualiza la señal de los edificios que se ven sin nubes y guarda los datos en `developer` y después en `main`. Si `developer` tiene código sin publicar, a `main` pasan solo los datos.
 
 El satélite pasa por cada lugar cada 2 a 5 días, así que cada mañana cambia una parte del país. La señal indica qué tan raro sería ver lo mismo en un terreno vacío:
 

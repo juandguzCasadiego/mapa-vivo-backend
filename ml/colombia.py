@@ -40,6 +40,7 @@ MODELO = Path(__file__).parent / "modelo"
 TABLA, RESUMEN, REVISADAS = DATOS / "colombia.csv", DATOS / "colombia-resumen.json", DATOS / "colombia-pasadas.json"
 GRUPOS = DATOS / "grupos"
 GRADOS_POR_ARCHIVO = 0.5
+BOGOTA = timezone(timedelta(hours=-5))
 # Parte de los terrenos vacíos que alcanza una señal igual por casualidad.
 FALSOS_ALTA, FALSOS_MEDIA = 0.02, 0.15
 # La señal nueva pesa menos que la historia, para que un mal día no borre un edificio.
@@ -319,7 +320,12 @@ def entrenar(hoy: datetime) -> None:
 
 def diario(hoy: datetime) -> None:
     inicio = time.time()
-    tabla, resumen = leer_tabla(), json.loads(RESUMEN.read_text())
+    resumen = json.loads(RESUMEN.read_text())
+    dia = hoy.astimezone(BOGOTA).strftime("%Y-%m-%d")
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and resumen.get("ultima_revision", {}).get("dia") == dia:
+        print("Hoy ya se hizo la revisión.")
+        return
+    tabla = leer_tabla()
     antes = len(tabla)
     revisadas = json.loads(REVISADAS.read_text())
     conjunto = Conjunto.cargar()
@@ -345,7 +351,7 @@ def diario(hoy: datetime) -> None:
         tocados.update(indice.tolist())
         print(f"  {pasada.id}: {len(indice)} edificios, {time.time() - inicio:.0f} s", flush=True)
     validar(tabla, antes)
-    resumen["ultima_revision"] = {"pasadas": len(nuevas), "edificios": len(tocados)}
+    resumen["ultima_revision"] = {"dia": dia, "pasadas": len(nuevas), "edificios": len(tocados)}
     guardar(tabla, resumen, hoy)
     limite = (hoy - timedelta(days=DIAS_BUSQUEDA * 2)).strftime("%Y-%m-%d")
     vigentes = {i: f for i, f in revisadas.items() if f >= limite}
