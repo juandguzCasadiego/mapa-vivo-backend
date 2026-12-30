@@ -1,8 +1,12 @@
 name: Revisión diaria
 on:
   schedule:
-    # 5:20 a. m. en Bogotá.
-    - cron: '20 10 * * *'
+    # GitHub no garantiza los horarios y a veces se salta alguno. Hay cuatro intentos,
+    # a las 5:23 a. m., 8:47 a. m., 1:11 p. m. y 6:37 p. m. en Bogotá, y solo trabaja el primero.
+    - cron: '23 10 * * *'
+    - cron: '47 13 * * *'
+    - cron: '11 18 * * *'
+    - cron: '37 23 * * *'
   workflow_dispatch:
 permissions:
   contents: write

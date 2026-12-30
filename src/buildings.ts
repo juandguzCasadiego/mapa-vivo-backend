@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { setImmediate as nextTurn } from 'node:timers/promises'
 
@@ -103,15 +103,64 @@ export async function indexBuildings(lines: AsyncIterable<string>): Promise<Buil
   return { total: total - hidden, departments, sample, areas }
 }
 
-let cached: Promise<Buildings & { summary: unknown }> | null = null
+type Summary = { actualizado: string }
+export type BuildingIndex = Omit<Buildings, 'areas'> & { summary: Summary }
+interface Source {
+  index: BuildingIndex
+  area: (key: string) => Promise<string | Buffer>
+}
+
+const EMPTY = '{"rows":[]}'
+const READY = new URL('../dist/edificios/', import.meta.url)
+const areaFile = (key: string) => new URL(`${key.replace('/', '_')}.json`, READY)
+
+async function readSummary(): Promise<Summary> {
+  return JSON.parse(await readFile(file('colombia-resumen.json'), 'utf8')) as Summary
+}
+
+async function readTable(): Promise<Source> {
+  const summary = await readSummary()
+  // Se abre al final: las líneas que llegan antes de recorrerlas se pierden.
+  const lines = createInterface({ input: createReadStream(file('colombia.csv')), crlfDelay: Infinity })
+  const { areas, ...rest } = await indexBuildings(lines)
+  return { index: { summary, ...rest }, area: (key) => Promise.resolve(areas.get(key) ?? EMPTY) }
+}
+
+/** Reparte la tabla en archivos al compilar. Leerla al arrancar toma más de 20 segundos en Render. */
+export async function prepareBuildings(): Promise<number> {
+  const { areas, ...rest } = await indexBuildings(
+    createInterface({ input: createReadStream(file('colombia.csv')), crlfDelay: Infinity }),
+  )
+  await rm(READY, { recursive: true, force: true })
+  await mkdir(READY, { recursive: true })
+  for (const [key, rows] of areas) await writeFile(areaFile(key), rows)
+  const index: BuildingIndex = { summary: await readSummary(), ...rest }
+  await writeFile(new URL('indice.json', READY), JSON.stringify({ index, keys: [...areas.keys()] }))
+  return areas.size
+}
+
+async function readPrepared(): Promise<Source | null> {
+  const text = await readFile(new URL('indice.json', READY), 'utf8').catch(() => null)
+  if (text === null) return null
+  const { index, keys } = JSON.parse(text) as { index: BuildingIndex; keys: string[] }
+  // Si los datos cambiaron después de compilar, los archivos ya no sirven.
+  if (index.summary.actualizado !== (await readSummary()).actualizado) return null
+  const known = new Set(keys)
+  return { index, area: (key) => (known.has(key) ? readFile(areaFile(key)) : Promise.resolve(EMPTY)) }
+}
+
+let cached: Promise<Source> | null = null
 
 /** La revisión diaria publica una versión nueva, y con ella se reinicia el servidor. */
-export function isolatedBuildings(): Promise<Buildings & { summary: unknown }> {
-  cached ??= (async () => {
-    const summary = JSON.parse(await readFile(file('colombia-resumen.json'), 'utf8')) as unknown
-    // Se abre al final: las líneas que llegan antes de recorrerlas se pierden.
-    const lines = createInterface({ input: createReadStream(file('colombia.csv')), crlfDelay: Infinity })
-    return { summary, ...(await indexBuildings(lines)) }
-  })()
+function source(): Promise<Source> {
+  cached ??= readPrepared().then((ready) => ready ?? readTable())
   return cached
+}
+
+export async function isolatedBuildings(): Promise<BuildingIndex> {
+  return (await source()).index
+}
+
+export async function buildingArea(x: number, y: number): Promise<string | Buffer> {
+  return (await source()).area(`${x}/${y}`)
 }
