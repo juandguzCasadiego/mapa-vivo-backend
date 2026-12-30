@@ -11,7 +11,7 @@ import { OutOfRangeError } from './geo/utm.js'
 import { UpstreamError } from './lib/http.js'
 import { AbandonedError } from './lib/queue.js'
 import { latestSceneAt } from './sentinel/latest.js'
-import { AREA_DEGREES, isolatedBuildings } from './buildings.js'
+import { AREA_DEGREES, buildingArea, isolatedBuildings } from './buildings.js'
 import { detected } from './detections.js'
 import { groupArea, groupIndex } from './groups.js'
 import { MAX_ZOOM, MIN_ZOOM, sentinelTile } from './sentinel/tile.js'
@@ -83,13 +83,11 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
   app.get<{ Params: { x: number; y: number } }>(
     '/api/buildings/:x/:y',
     { schema: { params: area } },
-    async ({ params: { x, y } }, reply) => {
-      const { areas } = await isolatedBuildings()
-      return reply
+    async ({ params: { x, y } }, reply) =>
+      reply
         .header('cache-control', 'public, max-age=900')
         .type('application/json; charset=utf-8')
-        .send(areas.get(`${x}/${y}`) ?? '{"rows":[]}')
-    },
+        .send(await buildingArea(x, y)),
   )
 
   app.get('/api/groups', async (_request, reply) => {

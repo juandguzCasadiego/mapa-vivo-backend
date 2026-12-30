@@ -127,6 +127,16 @@ def test_guarda_los_grupos_por_zona(tmp_path, monkeypatch):
     assert json.loads((tmp_path / "grupos" / "indice.json").read_text())["departamentos"] == ["Antioquia", "San Andrés y Providencia"]
 
 
+def test_el_segundo_intento_del_dia_no_hace_nada(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(colombia, "RESUMEN", tmp_path / "resumen.json")
+    monkeypatch.setattr(colombia, "leer_tabla", lambda: pytest.fail("No debía leer la tabla"))
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    colombia.RESUMEN.write_text(json.dumps({"ultima_revision": {"dia": "2026-12-30"}}))
+    # Las 6:37 p. m. en Bogotá ya son casi la medianoche en UTC.
+    colombia.diario(datetime(2026, 12, 30, 23, 37, tzinfo=timezone.utc))
+    assert "ya se hizo" in capsys.readouterr().out
+
+
 def test_repasar_no_borra_una_fecha_mas_nueva():
     tabla = pd.DataFrame({"falsos": [0.5, np.nan], "revisado": ["2026-12-01", None], "visto": [None, None]}, dtype=object)
     tabla["falsos"] = tabla.falsos.astype(float)
