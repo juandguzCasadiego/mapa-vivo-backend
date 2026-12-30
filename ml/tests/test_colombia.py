@@ -87,9 +87,12 @@ def test_no_da_grupos_protegidos_ni_muy_remotos():
 
 def test_guarda_los_grupos_por_zona(tmp_path, monkeypatch):
     monkeypatch.setattr(colombia, "GRUPOS", tmp_path / "grupos")
-    tabla = pd.DataFrame({"lon": [-81.47448, -75.1], "lat": [12.39995, 6.2], "departamento": ["San Andrés y Providencia", "Antioquia"], "edificios": [3, 2], "area": [250.4, 80.0]})
+    monkeypatch.setattr(colombia, "VISTOS", tmp_path / "vistos.csv")
+    colombia.VISTOS.write_text("lon,lat,departamento,edificios,foto\n-81.47443,12.40001,San Andrés y Providencia,3,2021-04-11\n")
+    tabla = pd.DataFrame({"lon": [-75.1], "lat": [6.2], "departamento": ["Antioquia"], "edificios": [2], "area": [80.4]})
     colombia.guardar_grupos(tabla, HOY)
-    assert json.loads((tmp_path / "grupos" / "-163_24.json").read_text()) == {"rows": [[-81.47448, 12.39995, 1, 3, 250]]}
+    assert json.loads((tmp_path / "grupos" / "-163_24.json").read_text()) == {"rows": [[-81.47443, 12.40001, 1, 3, None, "2021-04-11"]]}
+    assert json.loads((tmp_path / "grupos" / "-151_12.json").read_text()) == {"rows": [[-75.1, 6.2, 0, 2, 80]]}
     assert json.loads((tmp_path / "grupos" / "indice.json").read_text())["departamentos"] == ["Antioquia", "San Andrés y Providencia"]
 
 

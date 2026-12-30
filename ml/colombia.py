@@ -35,6 +35,8 @@ DATOS = Path(__file__).parent.parent / "data"
 MODELO = Path(__file__).parent / "modelo"
 TABLA, RESUMEN, REVISADAS = DATOS / "colombia.csv", DATOS / "colombia-resumen.json", DATOS / "colombia-pasadas.json"
 GRUPOS = DATOS / "grupos"
+# Lugares que no están en los datos de Google y que alguien reconoció en una foto.
+VISTOS = Path(__file__).parent / "insumos" / "vistos.csv"
 GRADOS_POR_ARCHIVO = 0.5
 # Parte de los terrenos vacíos que alcanza una señal igual por casualidad.
 FALSOS_ALTA, FALSOS_MEDIA = 0.02, 0.15
@@ -421,6 +423,7 @@ def unir(antes: pd.DataFrame, solos: pd.DataFrame) -> pd.DataFrame:
 
 def guardar_grupos(grupos: pd.DataFrame, hoy: datetime) -> None:
     """Un archivo por cada cuadro de medio grado, para que el servidor lea solo lo que le piden."""
+    grupos = pd.concat([grupos.assign(foto=None), pd.read_csv(VISTOS).assign(area=0)], ignore_index=True)
     assert not candidatos.protegido(grupos.lon.to_numpy(), grupos.lat.to_numpy()).any(), "Hay grupos en un territorio protegido"
     shutil.rmtree(GRUPOS, ignore_errors=True)
     GRUPOS.mkdir(parents=True)
@@ -433,13 +436,15 @@ def guardar_grupos(grupos: pd.DataFrame, hoy: datetime) -> None:
             "departamento": grupos.departamento.map(nombres.index),
             "edificios": grupos.edificios.astype(int),
             "area": grupos.area.round().astype(int),
+            "foto": grupos.foto,
         }
     ).sort_values(["lon", "lat"])
     x, y = (np.floor(tabla[c] / GRADOS_POR_ARCHIVO).astype(int) for c in ("lon", "lat"))
     zonas = []
     for (i, j), zona in tabla.groupby([x.to_numpy(), y.to_numpy()]):
         zonas.append(f"{i}/{j}")
-        filas = [list(f) for f in zona.itertuples(index=False, name=None)]
+        # Los vistos en una foto llevan su fecha en vez del área.
+        filas = [[*f[:4], None, f[5]] if isinstance(f[5], str) else list(f[:5]) for f in zona.itertuples(index=False, name=None)]
         (GRUPOS / f"{i}_{j}.json").write_text(json.dumps({"rows": filas}, separators=(",", ":")) + "\n")
     indice = {"total": len(tabla), "actualizado": hoy.strftime("%Y-%m-%dT%H:%M:%SZ"), "departamentos": nombres, "zonas": zonas}
     (GRUPOS / "indice.json").write_text(json.dumps(indice, ensure_ascii=False, indent=2) + "\n")
