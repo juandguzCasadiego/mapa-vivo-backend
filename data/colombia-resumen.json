@@ -42,8 +42,8 @@
       "solos": 3901,
       "marcados": 8333,
       "en_selva": 1511,
-      "senal_alta": 3980,
-      "revisados_30_dias": 6205
+      "senal_alta": 3864,
+      "revisados_30_dias": 6413
     },
     "Atlántico": {
       "solos": 1760,
@@ -70,8 +70,8 @@
       "solos": 30944,
       "marcados": 40582,
       "en_selva": 6757,
-      "senal_alta": 15042,
-      "revisados_30_dias": 3521
+      "senal_alta": 14293,
+      "revisados_30_dias": 10500
     },
     "Caldas": {
       "solos": 6136,
@@ -91,8 +91,8 @@
       "solos": 5396,
       "marcados": 11675,
       "en_selva": 2001,
-      "senal_alta": 5248,
-      "revisados_30_dias": 5258
+      "senal_alta": 4859,
+      "revisados_30_dias": 8723
     },
     "Cauca": {
       "solos": 20507,
@@ -119,8 +119,8 @@
       "solos": 23686,
       "marcados": 34049,
       "en_selva": 11673,
-      "senal_alta": 15566,
-      "revisados_30_dias": 7739
+      "senal_alta": 15559,
+      "revisados_30_dias": 7788
     },
     "Córdoba": {
       "solos": 9088,
@@ -140,8 +140,8 @@
       "solos": 2787,
       "marcados": 6003,
       "en_selva": 2076,
-      "senal_alta": 2811,
-      "revisados_30_dias": 2159
+      "senal_alta": 2800,
+      "revisados_30_dias": 2271
     },
     "Huila": {
       "solos": 11275,
@@ -154,8 +154,8 @@
       "solos": 7187,
       "marcados": 11802,
       "en_selva": 3323,
-      "senal_alta": 4923,
-      "revisados_30_dias": 10038
+      "senal_alta": 4921,
+      "revisados_30_dias": 10106
     },
     "Magdalena": {
       "solos": 8455,
@@ -168,8 +168,8 @@
       "solos": 11143,
       "marcados": 25497,
       "en_selva": 6178,
-      "senal_alta": 9605,
-      "revisados_30_dias": 4091
+      "senal_alta": 9517,
+      "revisados_30_dias": 4320
     },
     "Nariño": {
       "solos": 12884,
@@ -182,8 +182,8 @@
       "solos": 14907,
       "marcados": 25881,
       "en_selva": 11256,
-      "senal_alta": 12918,
-      "revisados_30_dias": 17674
+      "senal_alta": 12662,
+      "revisados_30_dias": 19662
     },
     "Putumayo": {
       "solos": 8487,
@@ -217,8 +217,8 @@
       "solos": 24525,
       "marcados": 36944,
       "en_selva": 15895,
-      "senal_alta": 14847,
-      "revisados_30_dias": 6861
+      "senal_alta": 14359,
+      "revisados_30_dias": 12430
     },
     "Sucre": {
       "solos": 3694,
@@ -252,20 +252,21 @@
       "solos": 2053,
       "marcados": 2603,
       "en_selva": 362,
-      "senal_alta": 748,
-      "revisados_30_dias": 1783
+      "senal_alta": 751,
+      "revisados_30_dias": 1785
     }
   },
   "marcados": 526187,
   "senal": {
-    "alta": 231454,
-    "media": 146091,
-    "baja": 127208,
-    "sin revisar": 21434
+    "alta": 229351,
+    "media": 147017,
+    "baja": 128695,
+    "sin revisar": 21124
   },
-  "actualizado": "2026-12-30T14:34:27Z",
+  "actualizado": "2026-12-30T23:39:11Z",
   "ultima_revision": {
-    "pasadas": 179,
-    "edificios": 2624
+    "dia": "2026-12-30",
+    "pasadas": 83,
+    "edificios": 30051
   }
 }
