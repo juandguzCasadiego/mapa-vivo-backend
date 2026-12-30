@@ -6,7 +6,7 @@ on:
       programa:
         description: Qué detectar
         type: choice
-        options: [colombia, ampliar, completar, repasar, mirar, caserios]
+        options: [colombia, ampliar, completar, repasar, mirar, coca, caserios]
         default: colombia
       zonas:
         description: Cuántas zonas analizar, solo para caseríos. Vacío para todas
@@ -26,7 +26,7 @@ jobs:
     env:
       ZONAS: ${{ inputs.zonas }}
       LUGARES: ${{ inputs.lugares }}
-      PROGRAMA: ${{ inputs.programa == 'caserios' && 'entrenar.py' || inputs.programa == 'completar' && 'colombia.py completar' || inputs.programa == 'ampliar' && 'colombia.py ampliar' || inputs.programa == 'repasar' && 'colombia.py repasar' || inputs.programa == 'mirar' && 'colombia.py mirar' || 'colombia.py entrenar' }}
+      PROGRAMA: ${{ inputs.programa == 'caserios' && 'entrenar.py' || inputs.programa == 'coca' && 'coca.py' || inputs.programa == 'completar' && 'colombia.py completar' || inputs.programa == 'ampliar' && 'colombia.py ampliar' || inputs.programa == 'repasar' && 'colombia.py repasar' || inputs.programa == 'mirar' && 'colombia.py mirar' || 'colombia.py entrenar' }}
       GDAL_DISABLE_READDIR_ON_OPEN: EMPTY_DIR
       GDAL_HTTP_MAX_RETRY: '4'
       GDAL_HTTP_RETRY_DELAY: '2'
