@@ -6,10 +6,13 @@ on:
       programa:
         description: Qué detectar
         type: choice
-        options: [colombia, ampliar, completar, caserios]
+        options: [colombia, ampliar, completar, mirar, caserios]
         default: colombia
       zonas:
         description: Cuántas zonas analizar, solo para caseríos. Vacío para todas
+        default: ''
+      lugares:
+        description: Puntos que se quieren mirar, solo para mirar. Por ejemplo -74.68,-0.178
         default: ''
 permissions:
   contents: write
@@ -22,7 +25,8 @@ jobs:
     timeout-minutes: 350
     env:
       ZONAS: ${{ inputs.zonas }}
-      PROGRAMA: ${{ inputs.programa == 'caserios' && 'entrenar.py' || inputs.programa == 'completar' && 'colombia.py completar' || inputs.programa == 'ampliar' && 'colombia.py ampliar' || 'colombia.py entrenar' }}
+      LUGARES: ${{ inputs.lugares }}
+      PROGRAMA: ${{ inputs.programa == 'caserios' && 'entrenar.py' || inputs.programa == 'completar' && 'colombia.py completar' || inputs.programa == 'ampliar' && 'colombia.py ampliar' || inputs.programa == 'mirar' && 'colombia.py mirar' || 'colombia.py entrenar' }}
       GDAL_DISABLE_READDIR_ON_OPEN: EMPTY_DIR
       GDAL_HTTP_MAX_RETRY: '4'
       GDAL_HTTP_RETRY_DELAY: '2'

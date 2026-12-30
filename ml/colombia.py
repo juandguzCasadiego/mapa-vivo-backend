@@ -2,11 +2,13 @@
 
     python ml/colombia.py entrenar   busca los edificios y entrena los modelos (una vez)
     python ml/colombia.py ampliar    trae todos los edificios solos, los grupos pequeños y revisa todo otra vez
+    python ml/colombia.py mirar      muestra qué hay en los datos de Google cerca de unos puntos (LUGARES="lon,lat lon,lat")
     python ml/colombia.py completar  busca más pasadas para los edificios que nadie ha visto
     python ml/colombia.py diario     revisa las pasadas nuevas del satélite (todos los días)
 """
 
 import json
+import os
 import shutil
 import sys
 import threading
@@ -469,5 +471,26 @@ def ampliar(hoy: datetime) -> None:
     completar(hoy, todo=True)
 
 
+def mirar(hoy: datetime) -> None:
+    """Explica por qué un lugar no está marcado."""
+    todos = candidatos.descargar_edificios()
+    puntos = candidatos.a_esfera(todos.lon.to_numpy(), todos.lat.to_numpy())
+    arbol, deptos = cKDTree(puntos), candidatos.Departamentos()
+    for lugar in os.environ.get("LUGARES", "").split():
+        lon, lat = map(float, lugar.split(","))
+        centro = candidatos.a_esfera(np.array([lon]), np.array([lat]))[0]
+        cerca = arbol.query_ball_point(centro, 200)
+        print(f"{lugar}: {len(cerca)} edificios a menos de 200 m", flush=True)
+        for i in sorted(cerca, key=lambda i: np.linalg.norm(puntos[i] - centro))[:12]:
+            fila = todos.iloc[i]
+            print(f"    a {np.linalg.norm(puntos[i] - centro):.0f} m, {fila.area:.0f} m², confianza {fila.conf:.2f}")
+    for minima in (0.75, 0.7, 0.65):
+        candidatos.CONFIANZA_MINIMA = minima
+        solos = candidatos.aislados(todos, arbol, puntos, deptos)
+        for maximo in (5, 20):
+            candidatos.GRUPO_MAXIMO = maximo
+            print(f"confianza {minima}: {len(solos)} solos, {len(candidatos.grupos(todos, arbol, puntos, deptos))} grupos de hasta {maximo}", flush=True)
+
+
 if __name__ == "__main__":
-    {"entrenar": entrenar, "ampliar": ampliar, "completar": completar, "diario": diario}[sys.argv[1]](datetime.now(timezone.utc))
+    {"entrenar": entrenar, "ampliar": ampliar, "completar": completar, "diario": diario, "mirar": mirar}[sys.argv[1]](datetime.now(timezone.utc))
