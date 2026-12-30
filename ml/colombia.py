@@ -30,6 +30,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 import candidatos
+import microsoft
 from modelos import SEMILLA, Red, RedEntrenada
 from pasadas import PUNTOS_MINIMOS, Pasada, buscar_pasadas, leer_parches, normalizar_parches, rasgos_parche, ubicar
 
@@ -473,23 +474,22 @@ def ampliar(hoy: datetime) -> None:
 
 def mirar(hoy: datetime) -> None:
     """Explica por qué un lugar no está marcado."""
-    todos = candidatos.descargar_edificios()
-    puntos = candidatos.a_esfera(todos.lon.to_numpy(), todos.lat.to_numpy())
-    arbol, deptos = cKDTree(puntos), candidatos.Departamentos()
+    fuentes = {"Google": candidatos.descargar_edificios(), "Microsoft": microsoft.descargar(candidatos.CAJA)}
+    arboles = {n: cKDTree(candidatos.a_esfera(t.lon.to_numpy(), t.lat.to_numpy())) for n, t in fuentes.items()}
     for lugar in os.environ.get("LUGARES", "").split():
-        lon, lat = map(float, lugar.split(","))
-        centro = candidatos.a_esfera(np.array([lon]), np.array([lat]))[0]
-        cerca = arbol.query_ball_point(centro, 200)
-        print(f"{lugar}: {len(cerca)} edificios a menos de 200 m", flush=True)
-        for i in sorted(cerca, key=lambda i: np.linalg.norm(puntos[i] - centro))[:12]:
-            fila = todos.iloc[i]
-            print(f"    a {np.linalg.norm(puntos[i] - centro):.0f} m, {fila.area:.0f} m², confianza {fila.conf:.2f}")
-    for minima in (0.75, 0.7, 0.65):
-        candidatos.CONFIANZA_MINIMA = minima
-        solos = candidatos.aislados(todos, arbol, puntos, deptos)
-        for maximo in (5, 20):
-            candidatos.GRUPO_MAXIMO = maximo
-            print(f"confianza {minima}: {len(solos)} solos, {len(candidatos.grupos(todos, arbol, puntos, deptos))} grupos de hasta {maximo}", flush=True)
+        centro = candidatos.a_esfera(*(np.array([float(v)]) for v in lugar.split(",")))[0]
+        for nombre, arbol in arboles.items():
+            metros, cerca = arbol.query(centro, k=12, distance_upper_bound=200)
+            hay = [(m, fuentes[nombre].iloc[i]) for m, i in zip(metros, cerca) if np.isfinite(m)]
+            texto = ", ".join(f"{m:.0f} m ({f.area:.0f} m², {f.conf:.2f})" for m, f in hay)
+            print(f"{lugar} {nombre}: {texto or 'nada a menos de 200 m'}", flush=True)
+    otra = fuentes["Microsoft"]
+    print("Confianza de Microsoft:", otra.conf.describe().round(2).to_dict(), "sin dato", round(float((otra.conf < 0).mean()), 3))
+    deptos = candidatos.Departamentos()
+    dentro = deptos.de(otra.lon.to_numpy(), otra.lat.to_numpy())
+    metros = arboles["Google"].query(arboles["Microsoft"].data, workers=-1)[0]
+    for limite in (15, 25, 50, 200, 1000):
+        print(f"Microsoft en Colombia: {(dentro > 0).sum()} edificios, {((dentro > 0) & (metros > limite)).sum()} a más de {limite} m de uno de Google")
 
 
 if __name__ == "__main__":
