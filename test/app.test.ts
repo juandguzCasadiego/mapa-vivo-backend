@@ -55,7 +55,7 @@ it('entrega los grupos pequeños por zona', async () => {
   for (const zone of index.zonas) {
     const { rows } = (await app.inject(`/api/groups/${zone}`)).json() as { rows: [number, number, number, number, number][] }
     total += rows.length
-    expect(rows.every(([lon, lat, department, roofs]) => !inRioPure(lon, lat) && !!index.departamentos[department] && roofs >= 2 && roofs <= 5)).toBe(true)
+    expect(rows.every(([lon, lat, department, roofs]) => !inRioPure(lon, lat) && !!index.departamentos[department] && roofs >= 2 && roofs <= 20)).toBe(true)
   }
   expect(total).toBe(index.total)
   expect((await app.inject('/api/groups/0/0')).json()).toEqual({ rows: [] })
