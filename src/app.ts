@@ -90,6 +90,12 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
         .send(await buildingArea(x, y)),
   )
 
+  app.get('/api/coca', async (_request, reply) => {
+    void reply.header('cache-control', 'public, max-age=3600')
+    const { summary, detections } = await detected('coca')
+    return { summary, municipalities: detections }
+  })
+
   app.get('/api/groups', async (_request, reply) => {
     void reply.header('cache-control', 'public, max-age=3600')
     return { areaDegrees: AREA_DEGREES, ...(await groupIndex()) }
