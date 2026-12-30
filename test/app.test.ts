@@ -48,6 +48,21 @@ it('entrega una muestra del país y todos los edificios de cada zona', async () 
   expect((area.json() as { rows: number[][] }).rows).toContainEqual(rows[0])
 })
 
+it('entrega la coca por municipio, sin ningún punto', async () => {
+  const { summary, municipalities } = (await app.inject('/api/coca')).json() as {
+    summary: { ano: number; hectareas: number; municipios: number }
+    municipalities: { features: { properties: { municipio: string; hectareas: number }; geometry: { type: string } }[] }
+  }
+  const { features } = municipalities
+  expect(summary.ano).toBeGreaterThanOrEqual(2024)
+  const sum = features.reduce((total, f) => total + f.properties.hectareas, 0)
+  expect(Math.abs(sum / summary.hectareas - 1)).toBeLessThan(0.01)
+  expect(features.filter((f) => f.properties.hectareas > 0).length).toBe(summary.municipios)
+  // El dato vale para el municipio entero, así que solo salen áreas.
+  expect(features.every((f) => f.geometry.type.endsWith('Polygon'))).toBe(true)
+  expect(features.some((f) => /Tumaco/.test(f.properties.municipio))).toBe(true)
+})
+
 it('entrega los grupos pequeños por zona', async () => {
   const index = (await app.inject('/api/groups')).json() as { total: number; departamentos: string[]; zonas: string[] }
   expect(index.departamentos.length).toBeGreaterThanOrEqual(30)

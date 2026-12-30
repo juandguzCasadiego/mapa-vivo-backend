@@ -92,6 +92,12 @@ Lo que falta en las dos fuentes y alguien reconoce en una foto se anota en `ml/i
 
 Los límites departamentales recortan la costa. `ml/candidatos.py` completa el litoral y las islas, incluidos los cayos de San Andrés, Gorgona y Malpelo.
 
+### Coca por municipio
+
+`python ml/coca.py` (en Actions: Entrenar > `coca`) junta dos fuentes abiertas de datos.gov.co: las hectáreas de coca que mide el SIMCI para el Ministerio de Justicia y la infraestructura de producción destruida que reporta el Ministerio de Defensa. `GET /api/coca` las entrega por municipio.
+
+El dato describe el municipio entero. No se cruza con los techos: tener una casa en un municipio con coca no dice nada de quien vive ahí.
+
 ## Organización
 
 ```
