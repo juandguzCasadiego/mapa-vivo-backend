@@ -52,6 +52,16 @@ def distancia_a_via(geo: pd.DataFrame, puntos: np.ndarray) -> pd.Series:
     return pd.Series(arbol.query(candidatos.a_esfera(geo.lon.to_numpy(), geo.lat.to_numpy()))[0] / 1000, index=geo.index)
 
 
+def entero(texto: str | float) -> float:
+    """Lee un conteo de personas. En 2021 la fuente escribe 7.740 como 7.74, sin el cero final."""
+    partes = str(texto).replace(",", ".").split(".")
+    if not partes[0].isdigit():
+        return np.nan
+    if len(partes) == 1 or not partes[-1].strip("0"):
+        return float("".join(partes[:-1] if len(partes) > 1 and len(partes[-1]) < 3 else partes))
+    return float("".join(partes[:-1]) + partes[-1].ljust(3, "0"))
+
+
 def larga(filas: pd.DataFrame, codigo: str, valor: str, nombre: str) -> pd.Series:
     """Serie por municipio y año."""
     limpia = pd.DataFrame(
@@ -82,7 +92,7 @@ def main() -> None:
 
     homicidios = consultar(HOMICIDIOS, select="cod_muni,date_extract_y(fecha_hecho) as ano,sum(cantidad) as total", where="fecha_hecho >= '2010-01-01T00:00:00'", group="cod_muni,ano")
     colegio = consultar(EDUCACION, select="a_o as ano,c_digo_municipio as codigo,poblaci_n_5_16 as menores,cobertura_neta_media as media")
-    colegio["menores"] = colegio.menores.astype(str).str.replace(r"[.,](?=\d{3}\b)", "", regex=True)
+    colegio["menores"] = colegio.menores.map(entero)
     tabla = base.join(larga(homicidios, "cod_muni", "total", "homicidios")).fillna({"homicidios": 0})
     tabla = tabla.join(larga(colegio, "codigo", "menores", "menores")).join(larga(colegio, "codigo", "media", "media")).join(cultivos_legales())
 
