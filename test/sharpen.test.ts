@@ -10,17 +10,17 @@ const windowOf = (values: number[], width: number) => ({
   resolution: 10,
 })
 
-it('deja igual una zona uniforme', () => {
+it('leaves a uniform area unchanged', () => {
   const source = windowOf(Array(9).fill(80), 3)
   expect(sharpenWindow(source).data).toEqual(source.data)
 })
 
-it('aumenta el contraste de un detalle', () => {
+it('raises the contrast of a detail', () => {
   const sharp = sharpenWindow(windowOf([80, 80, 80, 80, 120, 80, 80, 80, 80], 3))
   expect(sharp.data[4 * 3]).toBe(144)
 })
 
-it('no toca los píxeles junto a zonas sin dato', () => {
+it('does not touch pixels next to areas without data', () => {
   const source = windowOf([0, 80, 80, 80, 120, 80, 80, 80, 80], 3)
   expect(sharpenWindow(source).data).toEqual(source.data)
 })

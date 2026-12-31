@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { AbandonedError, RecentFirstQueue } from '../src/lib/queue.js'
 
-it('respeta el límite y atiende primero lo más nuevo', async () => {
+it('respects the limit and serves the newest first', async () => {
   const queue = new RecentFirstQueue(1)
   const order: number[] = []
   let active = 0
@@ -15,12 +15,12 @@ it('respeta el límite y atiende primero lo más nuevo', async () => {
   expect(order).toEqual([1, 3, 2])
 })
 
-it('descarta lo que ya nadie espera y sigue tras un fallo', async () => {
+it('drops what nobody is waiting for and goes on after a failure', async () => {
   const queue = new RecentFirstQueue(1)
-  const failed = queue.run(() => Promise.reject(new Error('caído')))
+  const failed = queue.run(() => Promise.reject(new Error('down')))
   const last = queue.run(async () => 'ok')
   const dropped = queue.run(async () => 'no', () => false)
-  await expect(failed).rejects.toThrow('caído')
+  await expect(failed).rejects.toThrow('down')
   await expect(dropped).rejects.toBeInstanceOf(AbandonedError)
   await expect(last).resolves.toBe('ok')
 })

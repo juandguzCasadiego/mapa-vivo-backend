@@ -4,7 +4,7 @@ import { indexBuildings } from '../src/buildings.js'
 
 const HEADER = 'id,lon,lat,departamento,area,vecino,selva,falsos,revisado,visto,muestra,fuente'
 
-it('reparte los edificios por zona y separa la muestra', async () => {
+it('splits the buildings by area and sets the sample apart', async () => {
   const found = await indexBuildings(
     Readable.from([
       HEADER,
@@ -28,6 +28,6 @@ it('reparte los edificios por zona y separa la muestra', async () => {
   expect(found.areas.size).toBe(2)
 })
 
-it('avisa si cambian las columnas', async () => {
+it('warns if the columns change', async () => {
   await expect(indexBuildings(Readable.from(['a,b', '1,2']))).rejects.toThrow('Unexpected columns')
 })

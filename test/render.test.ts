@@ -49,7 +49,7 @@ beforeAll(async () => {
   rasters.set('despejada/SCL', await raster(20, 1, () => [4]))
 })
 
-it('elige la pasada más nueva que está despejada en la zona', async () => {
+it('picks the newest pass that is clear over the area', async () => {
   const { sentinelTile } = await import('../src/sentinel/tile.js')
   const tile = await sentinelTile(z, x, y, 40)
   const { data, info } = await sharp(tile).raw().toBuffer({ resolveWithObject: true })
@@ -63,7 +63,7 @@ it('elige la pasada más nueva que está despejada en la zona', async () => {
   expect(opened).not.toContain('vieja/SCL')
 })
 
-it('no dibuja lo que nadie espera', async () => {
+it('does not draw what nobody is waiting for', async () => {
   const { sentinelTile } = await import('../src/sentinel/tile.js')
   await expect(sentinelTile(z, x + 1, y, 40, () => false)).rejects.toThrow('Nobody is waiting')
 })

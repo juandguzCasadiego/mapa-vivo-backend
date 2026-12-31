@@ -9,7 +9,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('duplica la pausa hasta el máximo y la reinicia con un éxito', () => {
+it('doubles the pause up to the maximum and resets it on success', () => {
   const cooldown = new Cooldown(30_000, 100_000)
   const pauses = [1, 2, 3, 4].map(() => {
     cooldown.start()
@@ -21,7 +21,7 @@ it('duplica la pausa hasta el máximo y la reinicia con un éxito', () => {
   expect(cooldown.remainingMs).toBe(45_000)
 })
 
-it('lee Retry-After en segundos, como fecha o ausente', () => {
+it('reads Retry-After in seconds, as a date or missing', () => {
   const now = Date.parse('2026-12-28T20:00:00Z')
   expect(retryAfterMs('20', now)).toBe(20_000)
   expect(retryAfterMs('Mon, 28 Dec 2026 20:01:00 GMT', now)).toBe(60_000)
@@ -29,7 +29,7 @@ it('lee Retry-After en segundos, como fecha o ausente', () => {
   expect(retryAfterMs('pronto', now)).toBe(0)
 })
 
-it('no vuelve a consultar adsb.fi durante la pausa', async () => {
+it('does not request adsb.fi again during the pause', async () => {
   const request = vi
     .fn()
     .mockResolvedValueOnce(new Response('', { status: 429 }))
