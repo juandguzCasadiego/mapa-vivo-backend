@@ -1,4 +1,4 @@
-"""Recorre todos los edificios conocidos de Colombia y elige los que están solos en cada departamento."""
+"""Goes through every known building in Colombia and picks the isolated ones in each department."""
 
 import gzip
 import io
@@ -23,18 +23,18 @@ from datos import EDIFICIOS
 from zonas import PROTEGIDAS
 
 LIMITES = Path(__file__).parent / "insumos" / "departamentos.geojson"
-# Lugares que no están en ninguna fuente y que alguien reconoció en una foto.
+# Places missing from every source that someone recognized in a photo.
 VISTOS = Path(__file__).parent / "insumos" / "vistos.csv"
 CAJA = (-82.0, -4.3, -66.8, 16.0)
-# Los límites vienen simplificados y recortan la costa. En estas cajas de mar, sin tierra de
-# otros países, cada punto que quede fuera pasa al departamento más cercano.
+# The boundaries are simplified and cut the coast. In these boxes of sea, with no land from
+# other countries, each point left outside goes to the nearest department.
 COSTAS = [
     (-77.3, 8.6, -73.1, 11.9),
     (-73.1, 11.4, -72.0, 12.7),
     (-72.0, 11.95, -71.0, 12.7),
     (-79.3, 1.55, -76.5, 7.1),
 ]
-# Islas que los límites no traen, o que están más cerca de otro departamento.
+# Islands missing from the boundaries, or closer to another department.
 ISLAS = [
     ("San Andrés y Providencia", (-82.0, 12.0, -81.2, 14.7)),
     ("San Andrés y Providencia", (-80.6, 13.4, -79.9, 14.6)),
@@ -48,15 +48,15 @@ AISLAMIENTO_M = 100
 CONFIANZA_MINIMA = 0.75
 AREA_MINIMA_M2 = 15
 GRUPO_MAXIMO = 20
-# Dos fuentes ponen el centro de un mismo techo a pocos metros. Microsoft a veces lo parte en pedazos.
+# Two sources place the center of the same roof a few meters apart. Microsoft sometimes splits it in pieces.
 MISMO_TECHO_M, PEDAZOS_M = 25, 8
-# Los más grandes que solo tiene Microsoft son potreros y lagunas.
+# The largest ones found only in Microsoft are pastures and lagoons.
 AREA_MAXIMA_M2 = 5000
 PUNTOS_POR_LOTE = 1_000_000
 POR_DEPARTAMENTO = 600
 CELDA_REPARTO = 0.1
 VACIO_M = 200
-# Una construcción sin nada en muchos kilómetros de selva puede ser de un pueblo en aislamiento.
+# A building with nothing around for many kilometers of forest may belong to an isolated people.
 AMAZONIA = {"Amazonas", "Caquetá", "Guainía", "Guaviare", "Putumayo", "Vaupés"}
 VECINOS_AMAZONIA, RADIO_AMAZONIA_M = 5, 10_000
 COBERTURA = "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{}_Map.tif"
@@ -65,7 +65,7 @@ SELVA = 0.7
 
 
 def a_esfera(lon: np.ndarray, lat: np.ndarray) -> np.ndarray:
-    """Puntos en 3D, para medir en metros sin importar la latitud."""
+    """Points in 3D, to measure in meters at any latitude."""
     a, b = np.radians(lon), np.radians(lat)
     return RADIO_TIERRA_M * np.column_stack([np.cos(b) * np.cos(a), np.cos(b) * np.sin(a), np.sin(b)])
 
@@ -80,7 +80,7 @@ class Departamentos:
         self.mapa = rasterize(
             [(r["geometry"], i + 1) for i, r in enumerate(rasgos)], self.forma, transform=matriz, dtype=np.uint8
         )
-        # Primero las islas, para que la costa no se las quede.
+        # Islands first, so the coast does not take them.
         for nombre, caja in ISLAS:
             trozo = self.mapa[self.ventana(caja)]
             trozo[trozo == 0] = self.nombres.index(nombre) + 1
@@ -98,7 +98,7 @@ class Departamentos:
         return slice(f0, f1), slice(c0, c1)
 
     def de(self, lon: np.ndarray, lat: np.ndarray) -> np.ndarray:
-        """Número de departamento desde 1, o 0 fuera de Colombia."""
+        """Department number from 1, or 0 outside Colombia."""
         fila = np.floor((CAJA[3] - lat) / PASO_LIMITES).astype(int)
         columna = np.floor((lon - CAJA[0]) / PASO_LIMITES).astype(int)
         dentro = (fila >= 0) & (columna >= 0) & (fila < self.forma[0]) & (columna < self.forma[1])
@@ -140,19 +140,19 @@ def descargar_edificios() -> pd.DataFrame:
 
 
 def sin_repetir(google: pd.DataFrame, otra: pd.DataFrame) -> pd.DataFrame:
-    """Deja de la otra fuente solo lo que Google no tiene."""
+    """Keeps from the other source only what Google lacks."""
     arbol = cKDTree(a_esfera(google.lon.to_numpy(), google.lat.to_numpy()))
     metros = arbol.query(a_esfera(otra.lon.to_numpy(), otra.lat.to_numpy()), distance_upper_bound=MISMO_TECHO_M, workers=-1)[0]
     nuevos = otra[~np.isfinite(metros) & (otra.area <= AREA_MAXIMA_M2)].sort_values("area", ascending=False).reset_index(drop=True)
     pares = cKDTree(a_esfera(nuevos.lon.to_numpy(), nuevos.lat.to_numpy())).query_pairs(PEDAZOS_M, output_type="ndarray")
-    # Van del más grande al más pequeño, así que de cada par sobra el segundo.
+    # They go from largest to smallest, so the second of each pair is dropped.
     return nuevos.drop(index=np.unique(pares[:, 1])).reset_index(drop=True)
 
 
 def reunir_edificios() -> pd.DataFrame:
-    """Une los edificios de Google, los de Microsoft y los vistos en fotos."""
+    """Joins the buildings from Google, those from Microsoft and those seen in photos."""
     google = descargar_edificios()
-    # Microsoft casi nunca da la confianza. Su precisión medida en Suramérica es de 95 %.
+    # Microsoft almost never gives the confidence. Its measured precision in South America is 95%.
     otra = microsoft.descargar(CAJA)
     otra["conf"] = otra.conf.where(otra.conf >= 0, 0.8)
     vistos = pd.read_csv(VISTOS)
@@ -182,14 +182,14 @@ def aislados(todos: pd.DataFrame, arbol: cKDTree, puntos: np.ndarray, deptos: De
 
 
 def grupos(todos: pd.DataFrame, arbol: cKDTree, puntos: np.ndarray, deptos: Departamentos) -> pd.DataFrame:
-    """Conjuntos de 2 a 20 edificios cercanos entre sí, sin ningún otro a menos de 100 m."""
+    """Sets of 2 to 20 buildings close to each other, with no other within 100 m."""
     lon, lat = todos.lon.to_numpy(), todos.lat.to_numpy()
     numero = deptos.de(lon, lat)
     pocos, desde, hasta = np.zeros(len(todos), bool), [], []
     dentro = np.flatnonzero((numero > 0) & ~protegido(lon, lat))
     for inicio in range(0, len(dentro), PUNTOS_POR_LOTE):
         lote = dentro[inicio : inicio + PUNTOS_POR_LOTE]
-        # El propio edificio, sus vecinos posibles y uno más, que delata un grupo grande.
+        # The building itself, its possible neighbors and one more, which reveals a large group.
         metros, vecinos = arbol.query(puntos[lote], k=GRUPO_MAXIMO + 1, workers=-1)
         sirve = metros[:, -1] > AISLAMIENTO_M
         pocos[lote[sirve]] = True
@@ -205,7 +205,7 @@ def grupos(todos: pd.DataFrame, arbol: cKDTree, puntos: np.ndarray, deptos: Depa
         (np.ones(completa.sum(), bool), (posicion[a[completa]], posicion[b[completa]])), (len(miembros),) * 2
     )
     cuantos, etiqueta = connected_components(union, directed=False)
-    # Si un miembro toca un edificio con muchos vecinos, es la orilla de algo más grande.
+    # If a member touches a building with many neighbors, it is the edge of something larger.
     roto = np.zeros(cuantos, bool)
     roto[etiqueta[posicion[a[~completa]]]] = True
     tabla = pd.DataFrame(
@@ -225,7 +225,7 @@ def grupos(todos: pd.DataFrame, arbol: cKDTree, puntos: np.ndarray, deptos: Depa
     juntos = juntos[~roto & juntos.edificios.between(2, GRUPO_MAXIMO) & (juntos.seguros > 0)]
     juntos["departamento"] = [deptos.nombres[n - 1] for n in juntos.numero]
     centro = a_esfera(juntos.lon.to_numpy(), juntos.lat.to_numpy())
-    # La misma regla de los edificios solos, sin contar los del propio grupo.
+    # The same rule as for isolated buildings, not counting those of its own group.
     metros = arbol.query(centro, k=GRUPO_MAXIMO + VECINOS_AMAZONIA, workers=-1)[0]
     otros = metros[np.arange(len(juntos)), juntos.edificios.to_numpy() + VECINOS_AMAZONIA - 1]
     remoto = (otros > RADIO_AMAZONIA_M) & juntos.departamento.isin(AMAZONIA).to_numpy()
@@ -234,7 +234,7 @@ def grupos(todos: pd.DataFrame, arbol: cKDTree, puntos: np.ndarray, deptos: Depa
 
 
 def parte_de_selva(lon: np.ndarray, lat: np.ndarray) -> np.ndarray:
-    """Qué parte del terreno a unos 150 m está cubierta de árboles, según ESA WorldCover."""
+    """Share of the land within about 150 m covered by trees, according to ESA WorldCover."""
     salida = np.full(len(lon), np.nan, np.float32)
     lon0, lat0 = np.floor(lon / 3).astype(int) * 3, np.floor(lat / 3).astype(int) * 3
     for x0, y0 in sorted(set(zip(lon0.tolist(), lat0.tolist()))):
@@ -254,7 +254,7 @@ def parte_de_selva(lon: np.ndarray, lat: np.ndarray) -> np.ndarray:
 
 
 def repartir(solos: pd.DataFrame, cuantos: int = POR_DEPARTAMENTO) -> pd.DataFrame:
-    """Elige edificios de todo el departamento, primero los que están en selva."""
+    """Picks buildings from the whole department, those in forest first."""
     tabla = solos.assign(
         celda=np.floor(solos.lon / CELDA_REPARTO).astype(int) * 10_000 + np.floor(solos.lat / CELDA_REPARTO).astype(int)
     )
@@ -266,7 +266,7 @@ def repartir(solos: pd.DataFrame, cuantos: int = POR_DEPARTAMENTO) -> pd.DataFra
 
 
 def terrenos_vacios(cerca_de: pd.DataFrame, arbol: cKDTree, azar) -> pd.DataFrame:
-    """Puntos sin edificios, en los mismos paisajes que los elegidos."""
+    """Points without buildings, in the same landscapes as the chosen ones."""
     giro, lejos = azar.uniform(0, 2 * np.pi, len(cerca_de) * 4), azar.uniform(300, 4000, len(cerca_de) * 4)
     base = pd.concat([cerca_de] * 4, ignore_index=True)
     lat = base.lat + np.degrees(lejos * np.sin(giro) / RADIO_TIERRA_M)

@@ -1,11 +1,11 @@
-"""Edificios solos en cada departamento de Colombia.
+"""Isolated buildings in each department of Colombia.
 
-    python ml/colombia.py entrenar   busca los edificios y entrena los modelos (una vez)
-    python ml/colombia.py ampliar    trae todos los edificios solos, los grupos pequeños y revisa los que falten
-    python ml/colombia.py mirar      muestra qué hay en los datos de Google cerca de unos puntos (LUGARES="lon,lat lon,lat")
-    python ml/colombia.py completar  busca más pasadas para los edificios que nadie ha visto
-    python ml/colombia.py repasar    vuelve a revisar todos los edificios con otra imagen
-    python ml/colombia.py diario     revisa las pasadas nuevas del satélite (todos los días)
+    python ml/colombia.py entrenar   finds the buildings and trains the models (once)
+    python ml/colombia.py ampliar    brings every isolated building and small group, and checks the missing ones
+    python ml/colombia.py mirar      shows what the Google data has near some points (LUGARES="lon,lat lon,lat")
+    python ml/colombia.py completar  looks for more passes for buildings nobody has seen
+    python ml/colombia.py repasar    checks every building again with another image
+    python ml/colombia.py diario     checks the new satellite passes (every day)
 """
 
 import json
@@ -41,15 +41,15 @@ TABLA, RESUMEN, REVISADAS = DATOS / "colombia.csv", DATOS / "colombia-resumen.js
 GRUPOS = DATOS / "grupos"
 GRADOS_POR_ARCHIVO = 0.5
 BOGOTA = timezone(timedelta(hours=-5))
-# Parte de los terrenos vacíos que alcanza una señal igual por casualidad.
+# Share of empty land that reaches the same signal by chance.
 FALSOS_ALTA, FALSOS_MEDIA = 0.02, 0.15
-# La señal nueva pesa menos que la historia, para que un mal día no borre un edificio.
+# The new signal weighs less than the history, so one bad day does not erase a building.
 PESO_NUEVO = 0.4
 DIAS_BUSQUEDA = 6
 MINUTOS_DIARIOS = 25
 PASADAS_PARA_COMPLETAR = 14
 MINUTOS_PARA_COMPLETAR = 270
-# Cuando ya se vio casi todo un cuadro, no vale la pena bajar otra pasada por unos pocos.
+# Once almost a whole square has been seen, another pass is not worth downloading for a few.
 CASI_TODO = 0.03
 LOTE = 3000
 PASADAS_POR_CUADRO = 3
@@ -59,7 +59,7 @@ MAX_MUESTRAS_RED = 30_000
 
 
 class Memoria:
-    """Da los parches por su número, como espera la red."""
+    """Gives the patches by number, as the network expects."""
 
     def __init__(self, parches: np.ndarray):
         self.parches = parches
@@ -85,7 +85,7 @@ def rango(ordenados: np.ndarray, p: np.ndarray) -> np.ndarray:
 
 
 class Conjunto:
-    """Los cuatro modelos juntos. Dice qué tan raro sería ver esa señal en un terreno vacío."""
+    """The four models together. Says how unusual that signal would be on empty land."""
 
     def __init__(self, tablas: dict, red: RedEntrenada, vacios: dict[str, np.ndarray], junto: np.ndarray):
         self.tablas, self.red, self.vacios, self.junto = tablas, red, vacios, junto
@@ -119,7 +119,7 @@ class Conjunto:
 
 
 def evaluar(conjunto: Conjunto, parches: np.ndarray, cuales: np.ndarray, turno: threading.Lock) -> np.ndarray:
-    """Falsos de los parches elegidos, por lotes para no llenar la memoria."""
+    """False rates of the chosen patches, in batches so memory does not fill up."""
     paso = max(1, len(parches) // LOTE)
     referencia = parches[::paso]
     partes = []
@@ -137,7 +137,7 @@ def nivel(falsos: float) -> str:
 
 
 def reunir_muestras(edificios: pd.DataFrame, vacios: pd.DataFrame, pasadas: list[Pasada]):
-    """Lee las pasadas más despejadas de cada cuadro hasta ver casi todos sus edificios."""
+    """Reads the clearest passes of each square until almost all its buildings are seen."""
     lon = np.concatenate([edificios.lon, vacios.lon])
     lat = np.concatenate([edificios.lat, vacios.lat])
     por_cuadro: dict[str, list[Pasada]] = {}
@@ -149,7 +149,7 @@ def reunir_muestras(edificios: pd.DataFrame, vacios: pd.DataFrame, pasadas: list
         for pasada in por_cuadro[cuadro][:PASADAS_POR_CUADRO]:
             try:
                 indice, parches = leer_parches(pasada, lon, lat)
-            except Exception as error:  # Un archivo dañado no debe detener las demás.
+            except Exception as error:  # A damaged file must not stop the others.
                 print(f"  {pasada.id}: {error}", flush=True)
                 continue
             es_edificio = indice < len(edificios)
@@ -188,7 +188,7 @@ def ajustar(x, parches, y, entrena, control) -> tuple[dict, RedEntrenada]:
 
 
 def entrenar_modelos(parches: np.ndarray, y: np.ndarray, grupo: np.ndarray) -> tuple[Conjunto, dict, np.ndarray]:
-    """Mide con cuadros que los modelos nunca vieron y después entrena con todo."""
+    """Measures on squares the models never saw and then trains on everything."""
     x = rasgos_parche(parches.astype(np.float32))
     puntajes: dict[str, np.ndarray] = {}
     for vuelta, (resto, prueba) in enumerate(GroupKFold(min(PLIEGUES, len(set(grupo)))).split(x, y, grupo)):
@@ -219,11 +219,11 @@ def entrenar_modelos(parches: np.ndarray, y: np.ndarray, grupo: np.ndarray) -> t
 
 
 def anotar(tabla: pd.DataFrame, indice: np.ndarray, falsos: np.ndarray, fecha: str) -> None:
-    """Suma una revisión a la historia de cada edificio."""
+    """Adds one check to the history of each building."""
     antes = tabla.loc[indice, "falsos"].to_numpy()
     mezcla = np.where(np.isnan(antes), falsos, (1 - PESO_NUEVO) * antes + PESO_NUEVO * falsos)
     tabla.loc[indice, "falsos"] = np.round(mezcla, 3)
-    # Al repasar se leen pasadas viejas, que no deben tapar una fecha más nueva.
+    # A second review reads old passes, which must not replace a newer date.
     visto = indice[falsos <= FALSOS_ALTA]
     for columna, cuales in (("revisado", indice), ("visto", visto)):
         tabla.loc[cuales, columna] = [max(f, fecha) if isinstance(f, str) else fecha for f in tabla.loc[cuales, columna]]
@@ -234,7 +234,7 @@ def leer_tabla() -> pd.DataFrame:
 
 
 def validar(tabla: pd.DataFrame, antes: int | None = None) -> None:
-    """Impide publicar datos rotos."""
+    """Prevents publishing broken data."""
     assert tabla.id.is_unique
     assert not candidatos.protegido(tabla.lon.to_numpy(), tabla.lat.to_numpy()).any(), "Hay puntos en un territorio protegido"
     assert tabla.departamento.nunique() >= 30
@@ -313,7 +313,7 @@ def entrenar(hoy: datetime) -> None:
         "departamentos": {n: {"solos": int(totales.get(n, 0))} for n in sorted(deptos.nombres)},
     }
     guardar(tabla, resumen, hoy)
-    # El proceso diario empieza con lo publicado después de hoy.
+    # The daily process starts with what is published after today.
     recientes = {p.id: p.fecha for p in pasadas if p.fecha >= (hoy - timedelta(days=DIAS_BUSQUEDA * 2)).strftime("%Y-%m-%d")}
     REVISADAS.write_text(json.dumps(recientes, indent=0, sort_keys=True) + "\n")
 
@@ -334,14 +334,14 @@ def diario(hoy: datetime) -> None:
     lon, lat = tabla.lon.to_numpy(), tabla.lat.to_numpy()
     tocados: set[int] = set()
     turno = threading.Lock()
-    # De la más vieja a la más nueva, para que quede la fecha más reciente.
+    # From oldest to newest, so the most recent date stays.
     for pasada in sorted(nuevas, key=lambda p: p.fecha):
         if time.time() - inicio > MINUTOS_DIARIOS * 60:
             print("Se acabó el tiempo de hoy. Las demás quedan para mañana.", flush=True)
             break
         try:
             indice, parches = leer_parches(pasada, lon, lat)
-        except Exception as error:  # Se vuelve a intentar mañana.
+        except Exception as error:  # It is tried again tomorrow.
             print(f"  {pasada.id}: {error}", flush=True)
             continue
         revisadas[pasada.id] = pasada.fecha
@@ -359,13 +359,13 @@ def diario(hoy: datetime) -> None:
 
 
 def completar(hoy: datetime, todo: bool = False) -> None:
-    """Recorre más pasadas del año donde quedan edificios sin ver, o para verlos todos otra vez."""
+    """Goes through more passes of the year where buildings remain unseen, or to see them all again."""
     tabla, resumen = leer_tabla(), json.loads(RESUMEN.read_text())
     antes = len(tabla)
     conjunto = Conjunto.cargar()
     lon, lat = tabla.lon.to_numpy(), tabla.lat.to_numpy()
     falta = np.ones(len(tabla), bool) if todo else tabla.falsos.isna().to_numpy(copy=True)
-    # Volver a mirar la misma imagen no dice nada nuevo.
+    # Looking at the same image again says nothing new.
     usadas = tabla.revisado.where(tabla.falsos.notna()).fillna("").to_numpy(copy=True)
     print(f"{falta.sum()} edificios por ver", flush=True)
     por_cuadro: dict[str, list[Pasada]] = {}
@@ -409,7 +409,7 @@ def completar(hoy: datetime, todo: bool = False) -> None:
 
 
 def unir(antes: pd.DataFrame, solos: pd.DataFrame) -> pd.DataFrame:
-    """Suma los edificios nuevos sin perder la historia de los que ya estaban."""
+    """Adds the new buildings without losing the history of the existing ones."""
     nuevos = pd.DataFrame(
         {
             "lon": solos.lon.round(5),
@@ -423,7 +423,7 @@ def unir(antes: pd.DataFrame, solos: pd.DataFrame) -> pd.DataFrame:
     ).drop_duplicates(["lon", "lat"])
     historia = antes[["lon", "lat", "falsos", "revisado", "visto", "muestra"]]
     todos = nuevos.merge(historia, on=["lon", "lat"], how="left")
-    # Los departamentos con pocos edificios se ven completos también de lejos.
+    # Departments with few buildings show in full from far away too.
     pequeno = todos.groupby("departamento").lon.transform("size") <= candidatos.POR_DEPARTAMENTO
     todos["muestra"] = todos.muestra.fillna(0).astype(int).where(~pequeno, 1)
     todos = todos.sort_values(["departamento", "lon", "lat"]).reset_index(drop=True)
@@ -433,14 +433,14 @@ def unir(antes: pd.DataFrame, solos: pd.DataFrame) -> pd.DataFrame:
 
 
 def guardar_grupos(grupos: pd.DataFrame, hoy: datetime) -> None:
-    """Un archivo por cada cuadro de medio grado, para que el servidor lea solo lo que le piden."""
+    """One file per half-degree square, so the server reads only what it is asked for."""
     vistos = pd.read_csv(candidatos.VISTOS)
     grupos = pd.concat([grupos.assign(foto=None), vistos[vistos.edificios > 1].assign(area=0)], ignore_index=True)
     assert not candidatos.protegido(grupos.lon.to_numpy(), grupos.lat.to_numpy()).any(), "Hay grupos en un territorio protegido"
     shutil.rmtree(GRUPOS, ignore_errors=True)
     GRUPOS.mkdir(parents=True)
     nombres = sorted(grupos.departamento.unique())
-    # Se redondea antes de repartir, para que cada punto quede en el archivo de su cuadro.
+    # Rounded before splitting, so each point lands in the file of its square.
     tabla = pd.DataFrame(
         {
             "lon": grupos.lon.round(5),
@@ -455,7 +455,7 @@ def guardar_grupos(grupos: pd.DataFrame, hoy: datetime) -> None:
     zonas = []
     for (i, j), zona in tabla.groupby([x.to_numpy(), y.to_numpy()]):
         zonas.append(f"{i}/{j}")
-        # Los vistos en una foto llevan su fecha en vez del área.
+        # Those seen in a photo carry its date instead of the area.
         filas = [[*f[:4], None, f[5]] if isinstance(f[5], str) else list(f[:5]) for f in zona.itertuples(index=False, name=None)]
         (GRUPOS / f"{i}_{j}.json").write_text(json.dumps({"rows": filas}, separators=(",", ":")) + "\n")
     indice = {"total": len(tabla), "actualizado": hoy.strftime("%Y-%m-%dT%H:%M:%SZ"), "departamentos": nombres, "zonas": zonas}
@@ -474,7 +474,7 @@ def ampliar(hoy: datetime) -> None:
     antes = leer_tabla()
     tabla = unir(antes, solos)
     print(f"{len(antes)} edificios antes, {len(tabla)} ahora, {tabla.falsos.notna().sum()} con historia", flush=True)
-    # Un edificio deja de estar solo si aparece otro cerca. Los que siguen conservan su historia.
+    # A building stops being isolated if another appears nearby. The rest keep their history.
     siguen = antes.merge(tabla[["lon", "lat"]], on=["lon", "lat"])
     print(f"{len(antes) - len(siguen)} ya no están solos", flush=True)
     assert len(siguen) >= 0.6 * len(antes)
@@ -485,7 +485,7 @@ def ampliar(hoy: datetime) -> None:
 
 
 def mirar(hoy: datetime) -> None:
-    """Explica por qué un lugar no está marcado."""
+    """Explains why a place is not marked."""
     fuentes = {"Google": candidatos.descargar_edificios(), "Microsoft": microsoft.descargar(candidatos.CAJA)}
     arboles = {n: cKDTree(candidatos.a_esfera(t.lon.to_numpy(), t.lat.to_numpy())) for n, t in fuentes.items()}
     for lugar in os.environ.get("LUGARES", "").split():

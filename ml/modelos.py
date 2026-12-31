@@ -1,4 +1,4 @@
-"""Los cuatro modelos, con la misma forma de entrenar y predecir."""
+"""The four models, with the same way to train and predict."""
 
 import numpy as np
 import torch
@@ -31,7 +31,7 @@ def modelos_de_tabla() -> dict:
 
 
 class Red(nn.Module):
-    """Red convolucional pequeña. Ve la celda y 160 m a cada lado."""
+    """Small convolutional network. It sees the cell and 160 m on each side."""
 
     def __init__(self, canales: int):
         super().__init__()
@@ -48,7 +48,7 @@ class Red(nn.Module):
 
 
 class Parches:
-    """Corta los parches al vuelo, para no guardar millones de píxeles repetidos."""
+    """Cuts the patches on the fly, to avoid storing millions of repeated pixels."""
 
     def __init__(self, imagenes: list[np.ndarray]):
         borde = CELDA_PX
@@ -85,7 +85,7 @@ class RedEntrenada:
             for i in range(0, len(orden), self.lote):
                 elegidos = orden[i : i + self.lote]
                 x = self._tensor(donde[elegidos])
-                # Un caserío no cambia si se gira o se refleja la imagen.
+                # A settlement does not change if the image is rotated or mirrored.
                 x = torch.rot90(x, int(azar.integers(4)), (2, 3))
                 if azar.random() < 0.5:
                     x = torch.flip(x, (3,))
@@ -117,12 +117,12 @@ def mejor_umbral(y: np.ndarray, p: np.ndarray) -> float:
 
 
 def calibrar(y: np.ndarray, p: np.ndarray) -> IsotonicRegression:
-    """Traduce el puntaje del modelo a la frecuencia real de caseríos en las zonas de control."""
+    """Turns the model score into the real frequency of settlements in the control areas."""
     return IsotonicRegression(y_min=0, y_max=1, out_of_bounds="clip").fit(p, y)
 
 
 def umbral_preciso(y: np.ndarray, p: np.ndarray, precision_minima: float) -> float:
-    """El umbral que encuentra más caseríos sin bajar de la precisión pedida."""
+    """The threshold that finds the most settlements without falling below the requested precision."""
     precision, _, cortes = precision_recall_curve(y, p)
     sirven = np.flatnonzero(precision[:-1] >= precision_minima)
     return float(cortes[sirven[0]]) if len(sirven) else mejor_umbral(y, p)
