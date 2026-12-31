@@ -62,6 +62,12 @@ def entero(texto: str | float) -> float:
     return float("".join(partes[:-1]) + partes[-1].ljust(3, "0"))
 
 
+def sin_miles_perdidos(menores: pd.Series) -> pd.Series:
+    """Un 2.000 que la fuente dejó en 2 se nota porque el municipio tiene cien veces más los otros años."""
+    normal = menores.groupby(level="codigo").transform("median")
+    return menores.where(~(menores < normal / 100), menores * 1000)
+
+
 def larga(filas: pd.DataFrame, codigo: str, valor: str, nombre: str) -> pd.Series:
     """Serie por municipio y año."""
     limpia = pd.DataFrame(
@@ -96,6 +102,7 @@ def main() -> None:
     tabla = base.join(larga(homicidios, "cod_muni", "total", "homicidios")).fillna({"homicidios": 0})
     tabla = tabla.join(larga(colegio, "codigo", "menores", "menores")).join(larga(colegio, "codigo", "media", "media")).join(cultivos_legales())
 
+    tabla["menores"] = sin_miles_perdidos(tabla.menores)
     fijos = pd.DataFrame(
         {
             "pobreza": pobreza(consultar(SISBEN, select="cod_mpio,grupo,sum(fex) as personas", group="cod_mpio,grupo")),

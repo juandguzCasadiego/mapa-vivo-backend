@@ -27,6 +27,12 @@ def test_lee_los_conteos_de_personas():
     assert np.isnan(c.entero("nan"))
 
 
+def test_recupera_los_miles_que_faltan():
+    indice = pd.MultiIndex.from_product([["05001", "05002"], [2020, 2021, 2022]], names=["codigo", "ano"])
+    menores = pd.Series([2100.0, 2.0, 2150.0, 40.0, 38.0, 41.0], index=indice)
+    assert c.sin_miles_perdidos(menores).tolist() == [2100, 2000, 2150, 40, 38, 41]
+
+
 def test_suma_por_municipio_y_ano():
     filas = pd.DataFrame({"m": [5001.0, "05001", "05002"], "ano": ["2012", "2012", "2013"], "v": ["1.5", "2", None]})
     assert c.larga(filas, "m", "v", "dato").to_dict() == {("05001", 2012): 3.5}
