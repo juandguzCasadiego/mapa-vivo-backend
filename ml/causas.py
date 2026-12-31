@@ -28,16 +28,16 @@ CON_COCA_HA = 5
 # What the map card shows, from the heaviest factor in the model to the lightest.
 EN_LA_FICHA = ["via", "area", "homicidios", "mar", "cultivos", "pobreza"]
 FACTORES = {
-    "mar": "Distancia al mar",
-    "frontera": "Distancia a la frontera",
-    "via": "Distancia a una vía nacional",
-    "area": "Tamaño del municipio",
-    "pobreza": "Pobreza extrema (Sisbén)",
-    "media": "Cobertura en educación media",
-    "densidad": "Menores por km²",
-    "homicidios": "Homicidios frente a la población menor",
-    "cultivos": "Cultivos legales por km²",
-    "cafe_cacao": "Café y cacao por km²",
+    "mar": "Distance to the sea",
+    "frontera": "Distance to the border",
+    "via": "Distance to a national road",
+    "area": "Size of the municipality",
+    "pobreza": "Extreme poverty (Sisbén)",
+    "media": "Upper secondary enrollment",
+    "densidad": "People aged 5 to 16 per km²",
+    "homicidios": "Homicides per 1,000 people aged 5 to 16",
+    "cultivos": "Legal crops per km²",
+    "cafe_cacao": "Coffee and cocoa per km²",
 }
 # La pobreza del Sisbén es de 2022: usarla para proyectar años anteriores sería mirar el futuro.
 PARA_PROYECTAR = ["via", "media", "densidad", "homicidios", "cultivos", "cafe_cacao"]
@@ -66,11 +66,11 @@ def corte(serie: pd.DataFrame, datos: pd.DataFrame, departamento: pd.Series, ano
 
 def clasificadores() -> dict:
     return {
-        "Regresión logística": lambda: make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), LogisticRegression(alpha=3, max_iter=2000)),
-        "Bosque aleatorio": lambda: make_pipeline(
+        "Logistic regression": lambda: make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), LogisticRegression(alpha=3, max_iter=2000)),
+        "Random forest": lambda: make_pipeline(
             SimpleImputer(strategy="median"), RandomForestClassifier(500, min_samples_leaf=5, max_features=0.4, random_state=0, n_jobs=-1)
         ),
-        "Árboles potenciados": lambda: HistGradientBoostingClassifier(
+        "Boosted trees": lambda: HistGradientBoostingClassifier(
             max_iter=120, learning_rate=0.05, max_leaf_nodes=8, min_samples_leaf=20, l2_regularization=3, random_state=0
         ),
     }
@@ -111,7 +111,7 @@ def distinguir(tabla: pd.DataFrame, partes: int = 8, vueltas: int = 10) -> dict:
     auc = {n: round(roc_auc_score(y, d), 3) for n, d in dicho.items()}
     precision = {n: round(average_precision_score(y, d), 3) for n, d in dicho.items()}
     mejor = max(auc, key=auc.get)
-    logistica = clasificadores()["Regresión logística"]().fit(x, y)
+    logistica = clasificadores()["Logistic regression"]().fit(x, y)
     signo = dict(zip(FACTORES, logistica[-1].coef_[0]))
     factores = [
         {"factor": FACTORES[f], "clave": f, "peso": round(100 * float(np.mean(c)), 2), "coeficiente": round(float(signo[f]), 2)}
@@ -150,12 +150,12 @@ def proyectar(historia: tuple, datos: pd.DataFrame, geo: pd.DataFrame) -> dict:
     base = tendencias.ejemplos(*historia, geo)
     extra = datos[PARA_PROYECTAR].transform(lambda c: c if c.name == "media" else np.log1p(c)).add_prefix("ctx_")
     tabla = base.join(extra, on=["codigo", "ano"])
-    juegos = {"Solo la coca y su entorno": list(tendencias.FACTORES), "Con el contexto": [*tendencias.FACTORES, *extra.columns]}
+    juegos = {"Coca and its surroundings": list(tendencias.FACTORES), "With the context": [*tendencias.FACTORES, *extra.columns]}
     partes = []
     for ano in tendencias.MEDIR:
         antes, prueba = tabla[tabla.ano < ano - 1], tabla[tabla.ano == ano - 1].copy()
         meta = np.log1p(antes.siguiente) - antes.nivel
-        prueba["Igual al año anterior"] = np.expm1(prueba.nivel)
+        prueba["Same as last year"] = np.expm1(prueba.nivel)
         for juego, cuales in juegos.items():
             for nombre, crear in tendencias.modelos().items():
                 cambio = crear().fit(antes[cuales], meta).predict(prueba[cuales])
@@ -163,7 +163,7 @@ def proyectar(historia: tuple, datos: pd.DataFrame, geo: pd.DataFrame) -> dict:
         partes.append(prueba)
     todo = pd.concat(partes)
     return {
-        "Igual al año anterior": round(tendencias.error(todo.siguiente, todo["Igual al año anterior"]), 3),
+        "Same as last year": round(tendencias.error(todo.siguiente, todo["Same as last year"]), 3),
         **{j: {n: round(tendencias.error(todo.siguiente, todo[f"{n}|{j}"]), 3) for n in tendencias.modelos()} for j in juegos},
     }
 

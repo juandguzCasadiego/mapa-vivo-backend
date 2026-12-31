@@ -29,19 +29,19 @@ PRIMER_ANO = 2010
 ELEGIR, MEDIR = range(2016, 2022), range(2022, 2025)
 VECINOS = 6
 FACTORES = {
-    "nivel": "Cuánta coca había el año anterior",
-    "cambio1": "Cambio del último año",
-    "cambio3": "Cambio de los últimos tres años",
-    "maximo": "Máximo histórico del municipio",
-    "anos": "Años con coca",
-    "vecinos": "Coca en los municipios vecinos",
-    "cambio_vecinos": "Cambio en los municipios vecinos",
-    "nacional": "Cambio en todo el país",
-    "erradicado": "Hectáreas erradicadas",
-    "destruidos": "Instalaciones destruidas",
-    "mar": "Distancia al mar",
-    "frontera": "Distancia a la frontera",
-    "area": "Tamaño del municipio",
+    "nivel": "Coca the year before",
+    "cambio1": "Change in the last year",
+    "cambio3": "Change in the last three years",
+    "maximo": "Highest level ever in the municipality",
+    "anos": "Years with coca",
+    "vecinos": "Coca in neighboring municipalities",
+    "cambio_vecinos": "Change in neighboring municipalities",
+    "nacional": "Change in the whole country",
+    "erradicado": "Hectares eradicated",
+    "destruidos": "Facilities destroyed",
+    "mar": "Distance to the sea",
+    "frontera": "Distance to the border",
+    "area": "Size of the municipality",
 }
 
 
@@ -148,9 +148,9 @@ def ejemplos(serie: pd.DataFrame, erradicado: pd.DataFrame, destruidos: pd.DataF
 
 def modelos() -> dict:
     return {
-        "Regresión": lambda: make_pipeline(SimpleImputer(), StandardScaler(), Ridge(alpha=30)),
-        "Bosque aleatorio": lambda: RandomForestRegressor(400, min_samples_leaf=8, max_features=0.5, random_state=0, n_jobs=-1),
-        "Árboles potenciados": lambda: HistGradientBoostingRegressor(
+        "Ridge regression": lambda: make_pipeline(SimpleImputer(), StandardScaler(), Ridge(alpha=30)),
+        "Random forest": lambda: RandomForestRegressor(400, min_samples_leaf=8, max_features=0.5, random_state=0, n_jobs=-1),
+        "Boosted trees": lambda: HistGradientBoostingRegressor(
             max_iter=150, learning_rate=0.04, max_leaf_nodes=8, min_samples_leaf=25, l2_regularization=5, random_state=0
         ),
     }
@@ -175,11 +175,11 @@ def validar(tabla: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     for ano in [*ELEGIR, *MEDIR]:
         antes = tabla[tabla.ano < ano - 1]
         prueba = tabla[tabla.ano == ano - 1].copy()
-        prueba["Igual al año anterior"] = np.expm1(prueba.nivel)
+        prueba["Same as last year"] = np.expm1(prueba.nivel)
         for nombre, crear in modelos().items():
             entrenados[nombre, ano] = entrenar(crear, antes)
             prueba[nombre] = predecir(entrenados[nombre, ano], prueba)
-        prueba["Combinación"] = prueba[list(modelos())].mean(axis=1)
+        prueba["Average of the models"] = prueba[list(modelos())].mean(axis=1)
         partes.append(prueba.assign(objetivo=ano))
     return pd.concat(partes, ignore_index=True), entrenados
 
@@ -237,7 +237,7 @@ def main() -> None:
     guardar_historia(serie, erradicado, destruidos)
     tabla = ejemplos(serie, erradicado, destruidos, geo)
     pruebas, entrenados = validar(tabla)
-    nombres = ["Igual al año anterior", *modelos(), "Combinación"]
+    nombres = ["Same as last year", *modelos(), "Average of the models"]
     eleccion, medida = pruebas[pruebas.objetivo.isin(ELEGIR)], pruebas[pruebas.objetivo.isin(MEDIR)]
     al_elegir = {n: error(eleccion.siguiente, eleccion[n]) for n in nombres}
     elegido = min(al_elegir, key=al_elegir.get)
@@ -256,8 +256,8 @@ def main() -> None:
     hoy = tabla[tabla.ano == ultimo].copy()
     conocido = tabla[tabla.ano < ultimo]
     finales = {n: predecir(entrenar(c, conocido), hoy) for n, c in modelos().items()}
-    finales["Combinación"] = np.mean(list(finales.values()), axis=0)
-    finales["Igual al año anterior"] = np.expm1(hoy.nivel).to_numpy()
+    finales["Average of the models"] = np.mean(list(finales.values()), axis=0)
+    finales["Same as last year"] = np.expm1(hoy.nivel).to_numpy()
     hoy["proyeccion"] = finales[elegido]
     # El rango sale de los errores que de verdad tuvo el modelo en municipios parecidos.
     residuo = np.log1p(pruebas.siguiente) - np.log1p(pruebas[elegido])

@@ -163,11 +163,11 @@ def veinte_municipios(datos: dict, municipios: dict) -> Figure:
 def proyeccion(resultado: dict) -> Figure:
     dicho = resultado["proyectar"]
     figura = plt.figure(figsize=(12, 5.4))
-    filas = [("Igual al año anterior", dicho["Igual al año anterior"])]
-    for juego, nota in (("Solo la coca y su entorno", ""), ("Con el contexto", " + contexto")):
+    filas = [("Same as last year", dicho["Same as last year"])]
+    for juego, nota in (("Coca and its surroundings", ""), ("With the context", " + contexto")):
         filas += [(f"{n}{nota}", e) for n, e in dicho[juego].items()]
     eje = figura.add_axes([0.27, 0.13, 0.64, 0.66])
-    barras(eje, [(n, 100 * e) for n, e in sorted(filas, key=lambda f: f[1])], lambda v: f"{coma(v)} %", "Igual al año anterior")
+    barras(eje, [(n, 100 * e) for n, e in sorted(filas, key=lambda f: f[1])], lambda v: f"{coma(v)} %", "Same as last year")
     titular(figura, "Ningún modelo le gana a suponer que todo sigue igual", "Parte de las hectáreas mal asignada al proyectar 2022, 2023 y 2024. Menos es mejor")
     return figura
 

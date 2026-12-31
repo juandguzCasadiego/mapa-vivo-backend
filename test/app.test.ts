@@ -70,7 +70,7 @@ it('gives each municipality its history and a range, never a point', async () =>
   }
   // The published model cannot be worse than assuming nothing changes.
   const { modelo, errores } = trends.resumen
-  expect(errores[modelo]).toBeLessThanOrEqual(errores['Igual al año anterior']!)
+  expect(errores[modelo]).toBeLessThanOrEqual(errores['Same as last year']!)
   for (const { properties } of municipalities.features.filter((f) => f.properties.hectareas >= 1)) {
     const { serie, rango } = trends.municipios[properties.codigo]!
     expect(serie).toHaveLength(24)
