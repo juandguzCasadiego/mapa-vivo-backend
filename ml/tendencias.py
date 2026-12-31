@@ -22,6 +22,7 @@ from sklearn.preprocessing import StandardScaler
 
 ERRADICACION = "p72f-qcvk"
 SALIDA = coca.DATOS / "coca-tendencias.json"
+HISTORIA = coca.DATOS / "coca-historia.csv"
 # Las dos fuentes de control existen desde este año.
 PRIMER_ANO = 2010
 # Con los primeros años se elige el modelo. Los últimos solo sirven para medirlo.
@@ -92,6 +93,21 @@ def por_ano(filas: list[dict], codigos: pd.Index, anos: range) -> pd.DataFrame:
         index="codigo", columns="ano", values="total", aggfunc="sum"
     )
     return cruzada.reindex(index=codigos, columns=list(anos)).fillna(0.0)
+
+
+def guardar_historia(serie: pd.DataFrame, erradicado: pd.DataFrame, destruidos: pd.DataFrame) -> None:
+    """Las tres series en una tabla, para repetir el análisis sin volver a descargar."""
+    partes = {"hectareas": serie.round(2), "erradicado": erradicado.round(2), "destruidos": destruidos}
+    tabla = pd.DataFrame({n: t.rename_axis(columns="ano").stack() for n, t in partes.items()})
+    # Los municipios que nunca tuvieron nada sobran: su ausencia vale cero.
+    activos = tabla.fillna(0).groupby(level=0).sum().sum(axis=1) > 0
+    tabla[tabla.index.get_level_values(0).isin(activos.index[activos])].rename_axis(["codigo", "ano"]).to_csv(HISTORIA)
+
+
+def leer_historia(codigos: pd.Index) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    tabla = pd.read_csv(HISTORIA, dtype={"codigo": str}).set_index(["codigo", "ano"])
+    serie, *control = (tabla[c].unstack().reindex(codigos).fillna(0.0) for c in ("hectareas", "erradicado", "destruidos"))
+    return serie, *(c.loc[:, PRIMER_ANO:] for c in control)
 
 
 def ejemplos(serie: pd.DataFrame, erradicado: pd.DataFrame, destruidos: pd.DataFrame, geo: pd.DataFrame) -> pd.DataFrame:
@@ -218,6 +234,7 @@ def main() -> None:
     print("Hectáreas:", serie.sum().round().astype(int).to_dict())
     print("Erradicadas:", erradicado.sum().round().astype(int).to_dict())
 
+    guardar_historia(serie, erradicado, destruidos)
     tabla = ejemplos(serie, erradicado, destruidos, geo)
     pruebas, entrenados = validar(tabla)
     nombres = ["Igual al año anterior", *modelos(), "Combinación"]
