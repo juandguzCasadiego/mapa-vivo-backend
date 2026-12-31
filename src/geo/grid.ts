@@ -17,12 +17,12 @@ const MAX_LINES = 600
 
 export class GridTooDenseError extends Error {
   constructor() {
-    super('El área es muy grande para dibujar la cuadrícula. Acerca el mapa.')
+    super('The area is too large to draw the grid. Zoom in.')
     this.name = 'GridTooDenseError'
   }
 }
 
-/** Líneas de la cuadrícula UTM que cruzan el área, en la zona de su centro. */
+/** UTM grid lines crossing the area, in the zone of its center. */
 export function gridLines(bounds: Bounds, size: CellSize): GridLines {
   const { west, south, east, north } = bounds
   assertInRange(west, south)

@@ -3,7 +3,7 @@ function number(name: string, fallback: number, min: number, max: number): numbe
   if (raw === undefined || raw === '') return fallback
   const value = Number(raw)
   if (!Number.isFinite(value) || value < min || value > max) {
-    throw new Error(`${name} debe ser un número entre ${min} y ${max}`)
+    throw new Error(`${name} must be a number between ${min} and ${max}`)
   }
   return value
 }

@@ -1,8 +1,8 @@
-name: Revisión diaria
+name: Daily check
 on:
   schedule:
-    # GitHub no garantiza los horarios y a veces se salta alguno. Hay cuatro intentos,
-    # a las 5:23 a. m., 8:47 a. m., 1:11 p. m. y 6:37 p. m. en Bogotá, y solo trabaja el primero.
+    # GitHub does not guarantee the schedules and sometimes skips one. There are four attempts,
+    # at 5:23 a.m., 8:47 a.m., 1:11 p.m. and 6:37 p.m. in Bogotá, and only the first one does the work.
     - cron: '23 10 * * *'
     - cron: '47 13 * * *'
     - cron: '11 18 * * *'
@@ -21,7 +21,7 @@ jobs:
       GDAL_HTTP_MAX_RETRY: '4'
       GDAL_HTTP_RETRY_DELAY: '2'
     steps:
-      # Se ejecuta el código publicado, no lo que esté a medias en developer.
+      # Runs the published code, not whatever is half done in developer.
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -33,5 +33,5 @@ jobs:
           cache-dependency-path: ml/requirements.txt
       - run: pip install -r ml/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
       - run: python ml/colombia.py diario
-      - name: Guardar en developer y después en main
+      - name: Save to developer and then to main
         run: bash ml/publicar.sh

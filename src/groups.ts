@@ -4,7 +4,7 @@ export interface GroupIndex {
   total: number
   actualizado: string
   departamentos: string[]
-  /** Zonas de medio grado con algún grupo, por ejemplo -143/9. */
+  /** Half-degree areas with at least one group, for example -143/9. */
   zonas: string[]
 }
 
@@ -17,7 +17,7 @@ export function groupIndex(): Promise<GroupIndex> {
   return index
 }
 
-/** Los grupos de una zona ya vienen escritos como JSON. */
+/** The groups of an area are already written as JSON. */
 export async function groupArea(x: number, y: number): Promise<string> {
   const { zonas } = await groupIndex()
   return zonas.includes(`${x}/${y}`) ? readFile(file(`${x}_${y}`), 'utf8') : '{"rows":[]}'

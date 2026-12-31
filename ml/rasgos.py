@@ -1,4 +1,4 @@
-"""Convierte cada celda de 160 m en números para los modelos de tabla."""
+"""Turns each 160 m cell into numbers for the table models."""
 
 import numpy as np
 from scipy.ndimage import uniform_filter
@@ -15,10 +15,10 @@ def indices(imagen: np.ndarray) -> np.ndarray:
     brillo = (azul + verde + rojo) / 3
     textura = np.sqrt(np.maximum(uniform_filter(brillo**2, 3) - uniform_filter(brillo, 3) ** 2, 0))
     extra = [
-        cociente(nir, rojo),  # vegetación
-        cociente(swir1, nir),  # construcción
-        cociente(verde, swir1),  # agua
-        cociente(swir1 + rojo, nir + azul),  # suelo desnudo
+        cociente(nir, rojo),  # vegetation
+        cociente(swir1, nir),  # built-up
+        cociente(verde, swir1),  # water
+        cociente(swir1 + rojo, nir + azul),  # bare soil
         brillo,
         textura,
     ]
@@ -26,10 +26,10 @@ def indices(imagen: np.ndarray) -> np.ndarray:
 
 
 def normalizar(imagen: np.ndarray) -> np.ndarray:
-    """Mide cada capa respecto a lo habitual en su zona.
+    """Measures each layer against what is usual in its area.
 
-    La bruma y la luz cambian los colores de un lugar a otro. Sin este paso, los
-    modelos confunden una zona clara con techos.
+    Haze and light change colors from place to place. Without this step, the
+    models mistake a bright area for roofs.
     """
     capas = indices(imagen)
     muestra = capas[:, ::4, ::4].reshape(len(capas), -1)
@@ -39,7 +39,7 @@ def normalizar(imagen: np.ndarray) -> np.ndarray:
 
 
 def rasgos(capas: np.ndarray) -> np.ndarray:
-    """Resume las capas normalizadas. Devuelve filas, columnas, rasgos."""
+    """Summarizes the normalized layers. Returns rows, columns, features."""
     canales, alto, ancho = capas.shape
     filas, columnas = alto // CELDA_PX, ancho // CELDA_PX
     bloques = capas.reshape(canales, filas, CELDA_PX, columnas, CELDA_PX).transpose(0, 1, 3, 2, 4)

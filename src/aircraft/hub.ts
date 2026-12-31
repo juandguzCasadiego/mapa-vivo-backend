@@ -21,8 +21,8 @@ type Source = (lon: number, lat: number, radiusNm: number) => Promise<Aircraft[]
 const MAX_ZONES = 40
 
 /**
- * Ajusta la vista a una zona fija para que clientes cercanos compartan consulta.
- * El radio incluye el margen que se pierde al redondear el centro.
+ * Snaps the view to a fixed area so nearby clients share a request.
+ * The radius includes the margin lost by rounding the center.
  */
 export function zoneFor(view: View): Zone {
   const steps = [
@@ -40,17 +40,17 @@ interface Channel {
   zone: Zone
   listeners: Set<Send>
   timer: NodeJS.Timeout | null
-  /** Último lote bueno. Se conserva aunque las consultas siguientes fallen. */
+  /** Last good batch. Kept even if the following requests fail. */
   batch: { time: number; items: Aircraft[] } | null
   error: string | null
 }
 
-/** La antigüedad permite a quien llega tarde saber que el lote no es nuevo. */
+/** The age tells latecomers that the batch is not new. */
 function batchMessage({ time, items }: { time: number; items: Aircraft[] }): Message {
   return { type: 'aircraft', at: new Date(time).toISOString(), ageMs: Date.now() - time, items }
 }
 
-/** Una sola consulta periódica por zona, repartida entre todos sus clientes. */
+/** A single periodic request per area, shared among all its clients. */
 export class AircraftHub {
   private channels = new Map<string, Channel>()
 
@@ -64,7 +64,7 @@ export class AircraftHub {
     let channel = this.channels.get(zone.key)
     if (!channel) {
       if (this.channels.size >= MAX_ZONES) {
-        send({ type: 'error', message: 'Hay demasiadas zonas activas. Intenta de nuevo en un momento.' })
+        send({ type: 'error', message: 'Too many active areas. Try again in a moment.' })
         return () => {}
       }
       channel = { zone, listeners: new Set(), timer: null, batch: null, error: null }
@@ -102,7 +102,7 @@ export class AircraftHub {
       if (error instanceof RateLimitError) wait = Math.max(wait, error.retryInMs)
     }
     for (const send of channel.listeners) send(message)
-    // Puede haberse quedado sin clientes mientras llegaba la respuesta.
+    // It may have lost its clients while the answer arrived.
     if (this.channels.get(channel.zone.key) !== channel) return
     channel.timer = setTimeout(() => void this.poll(channel), wait)
   }

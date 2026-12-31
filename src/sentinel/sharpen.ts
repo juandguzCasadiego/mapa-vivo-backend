@@ -3,8 +3,8 @@ import type { PixelWindow } from './raster.js'
 const AMOUNT = 0.6
 
 /**
- * Realza bordes comparando cada píxel con el promedio de sus ocho vecinos.
- * Se aplica antes de cortar en teselas para que no aparezcan costuras.
+ * Sharpens edges by comparing each pixel with the average of its eight neighbors.
+ * Applied before cutting into tiles so no seams appear.
  */
 export function sharpenWindow(source: PixelWindow): PixelWindow {
   const { data, width, height } = source
@@ -21,7 +21,7 @@ export function sharpenWindow(source: PixelWindow): PixelWindow {
         const value = data[at + band]!
         let sum = 0
         for (const other of around) sum += data[other + band]!
-        // El mínimo es 1 porque el negro puro significa "sin dato".
+        // The minimum is 1 because pure black means "no data".
         out[at + band] = Math.min(255, Math.max(1, Math.round(value + AMOUNT * (value - sum / 8))))
       }
     }

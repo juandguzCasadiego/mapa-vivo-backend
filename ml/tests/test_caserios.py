@@ -13,7 +13,7 @@ from rasgos import normalizar, rasgos  # noqa: E402
 
 
 def escena_falsa(semilla: int, lado: int = 30) -> tuple[Escena, np.ndarray]:
-    """Selva con manchas claras de techos en algunas celdas."""
+    """Forest with bright roof spots in some cells."""
     azar = np.random.default_rng(semilla)
     base = np.array([0.03, 0.05, 0.03, 0.35, 0.15, 0.07])[:, None, None]
     imagen = (base + azar.normal(0, 0.006, (6, lado * CELDA_PX, lado * CELDA_PX))).astype(np.float32)

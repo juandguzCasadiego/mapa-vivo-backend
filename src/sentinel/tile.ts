@@ -11,9 +11,9 @@ import { sharpenWindow } from './sharpen.js'
 
 export const MIN_ZOOM = 11
 export const MAX_ZOOM = 15
-/** El doble de lo habitual, para que se vean nítidas en pantallas densas. */
+/** Twice the usual, so they look sharp on dense screens. */
 const SIZE = 512
-/** Cada cuántos píxeles se proyecta de forma exacta. Entre ellos se interpola. */
+/** How often, in pixels, the projection is exact. Interpolated in between. */
 const STEP = 32
 const SCENES_PER_SQUARE = 4
 
@@ -24,7 +24,7 @@ export function pixelToLonLat(z: number, x: number, y: number): LonLat {
   return [lon, lat]
 }
 
-/** Pesos de Catmull-Rom para los cuatro vecinos de una posición entre dos píxeles. */
+/** Catmull-Rom weights for the four neighbors of a position between two pixels. */
 export function cubicWeights(t: number): [number, number, number, number] {
   return [
     ((-t + 2) * t - 1) * t * 0.5,
@@ -35,8 +35,8 @@ export function cubicWeights(t: number): [number, number, number, number] {
 }
 
 /**
- * Copia un punto de la escena con interpolación bicúbica. El negro puro es la
- * marca de "sin dato" de Sentinel-2: junto a él se usa el píxel más cercano.
+ * Copies a point of the scene with bicubic interpolation. Pure black is the
+ * "no data" mark of Sentinel-2: next to it the nearest pixel is used.
  */
 export function copyPixel(
   source: PixelWindow,
@@ -92,14 +92,14 @@ export function copyPixel(
   return true
 }
 
-/** Centro, bordes y esquinas de la tesela, con el centro primero. */
+/** Center, edges and corners of the tile, center first. */
 function samplesOfTile(z: number, x: number, y: number): LonLat[] {
   return [0.5, 0, 1]
     .flatMap((dx) => [0.5, 0, 1].map((dy) => pixelToLonLat(z, x + dx, y + dy)))
     .filter(([, lat]) => lat >= MIN_LAT && lat < MAX_LAT)
 }
 
-/** Coordenadas UTM del centro de cada píxel de la tesela, en pares este y norte. */
+/** UTM coordinates of the center of each tile pixel, in east and north pairs. */
 export function projectTile(zone: UtmZone, z: number, x: number, y: number): Float64Array {
   const nodes = SIZE / STEP + 1
   const exact = Array.from({ length: nodes * nodes }, (_, i) => {
@@ -128,12 +128,12 @@ export function projectTile(zone: UtmZone, z: number, x: number, y: number): Flo
   return points
 }
 
-/** Píxeles que se pintan antes de ceder el turno a otras peticiones. */
+/** Pixels painted before giving other requests a turn. */
 const PIXELS_PER_TURN = SIZE * 64
 
 type Box = Parameters<typeof readWindow>[1]
 
-/** Rectángulo UTM que contiene los píxeles que aún faltan. */
+/** UTM rectangle containing the pixels still missing. */
 function missingBox(points: Float64Array, out: Uint8Array): Box | null {
   const box = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity }
   for (let i = 0; i < SIZE * SIZE; i++) {
@@ -150,7 +150,7 @@ function missingBox(points: Float64Array, out: Uint8Array): Box | null {
 
 const resolutionOf = (points: Float64Array) => (points[points.length - 2]! - points[0]!) / SIZE
 
-/** Pinta los píxeles que faltan con los de la escena. */
+/** Paints the missing pixels with those of the scene. */
 async function paint(scene: Scene, points: Float64Array, out: Uint8Array): Promise<void> {
   const box = missingBox(points, out)
   if (!box) return
@@ -184,21 +184,21 @@ async function render(z: number, x: number, y: number, maxCloudCover: number): P
       if (!hasGaps(out)) break
     }
   }
-  // El esfuerzo mínimo usa una cuarta parte de la CPU con un tamaño parecido.
+  // The lowest effort uses a quarter of the CPU at a similar size.
   return sharp(out, { raw: { width: SIZE, height: SIZE, channels: 4 } }).webp({ quality: 90, effort: 1 }).toBuffer()
 }
 
 interface Entry {
   image: Promise<Buffer>
   pending: boolean
-  /** Peticiones que esperan esta tesela. Si todas se cancelan, no se dibuja. */
+  /** Requests waiting for this tile. If all are canceled, it is not drawn. */
   waiting: (() => boolean)[]
 }
 
 const cache = new LRUCache<string, Entry>({ max: 600, ttl: 30 * 60_000 })
 const queue = new RecentFirstQueue(2)
 
-/** Tesela con la pasada reciente más despejada. Los huecos se llenan con pasadas anteriores. */
+/** Tile with the clearest recent pass. Gaps are filled with earlier passes. */
 export function sentinelTile(
   z: number,
   x: number,

@@ -1,6 +1,6 @@
 import { fromUtm, squareAt, toUtm, zoneOfSquare, type LonLat } from './utm.js'
 
-/** Lado de la celda en metros: 100 m es una hectárea, 50 m un cuarto de hectárea y 10 m son 100 m². */
+/** Cell side in meters: 100 m is a hectare, 50 m a quarter of a hectare and 10 m is 100 m². */
 export const CELL_SIZES = [100, 50, 10] as const
 export type CellSize = (typeof CELL_SIZES)[number]
 
@@ -20,7 +20,7 @@ export function cellAt(lon: number, lat: number, size: CellSize): Cell {
   const south = Math.floor(northing / size) * size
   const corner = (dx: number, dy: number) => fromUtm(zone, west + dx * size, south + dy * size)
 
-  // MGRS no tiene código para 50 m: se usa el de su hectárea más el cuadrante.
+  // MGRS has no code for 50 m: the one of its hectare is used, plus the quadrant.
   const step = size === 10 ? 10 : 100
   const digits = size === 10 ? 4 : 3
   const code = (value: number) => String(Math.floor((value % 100_000) / step)).padStart(digits, '0')

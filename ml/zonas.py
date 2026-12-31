@@ -1,4 +1,4 @@
-"""Zonas que se analizan y zonas que nunca se deben analizar."""
+"""Areas that are analyzed and areas that must never be analyzed."""
 
 from dataclasses import dataclass
 
@@ -47,9 +47,9 @@ ZONAS = [
     Zona("Tamale, Ghana", -0.90, 9.40),
 ]
 
-# Territorios con pueblos indígenas en aislamiento, o con indicios de ellos. Publicar
-# su ubicación los pone en peligro, y en Colombia el Decreto 1232 de 2018 los protege.
-# Los rectángulos son amplios a propósito.
+# Territories with isolated Indigenous peoples, or signs of them. Publishing their
+# location puts them in danger, and in Colombia Decree 1232 of 2018 protects them.
+# The rectangles are wide on purpose.
 PROTEGIDAS = {
     "Río Puré y alrededores": (-71.3, -3.2, -69.2, -1.0),
     "Chiribiquete y alrededores": (-73.9, -1.0, -71.7, 1.6),
@@ -63,7 +63,7 @@ def cruza(a, b) -> bool:
 
 
 def zonas_permitidas(limite: int | None = None) -> list[Zona]:
-    """Falla si una zona toca un territorio protegido, para que nadie la agregue sin notarlo."""
+    """Fails if an area touches a protected territory, so nobody adds one without noticing."""
     for zona in ZONAS:
         for nombre, caja in PROTEGIDAS.items():
             if cruza(zona.caja, caja):

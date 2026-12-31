@@ -4,7 +4,7 @@ import { fetchJson, fetchText } from '../lib/http.js'
 
 const BUCKET = 'https://sentinel-cogs.s3.us-west-2.amazonaws.com'
 const CATALOG = 'https://earth-search.aws.element84.com/v1/search'
-const SOURCE = 'El archivo de Sentinel-2'
+const SOURCE = 'The Sentinel-2 archive'
 const MONTHS_BACK = 6
 const MONTHS_PER_STEP = 2
 const ENOUGH_SCENES = 10
@@ -15,9 +15,9 @@ export interface Scene {
   cloudCover: number
   satellite: string
   imageUrl: string
-  /** Clasificación de cada píxel, con nubes y sombras. */
+  /** Class of each pixel, with clouds and shadows. */
   maskUrl: string
-  /** Zona con datos. Muchas pasadas cubren solo una franja del cuadrado. */
+  /** Area with data. Many passes cover only a strip of the square. */
   footprint: Footprint
 }
 
@@ -63,7 +63,7 @@ async function scenesOfMonth(prefix: string): Promise<Scene[]> {
   return results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
 }
 
-/** Dirección de una escena a partir de su nombre, por ejemplo S2B_18NTM_20261221_0_L2A. */
+/** Address of a scene from its name, for example S2B_18NTM_20261221_0_L2A. */
 export function scenePrefix(id: string): string | null {
   const match = /^S2[A-D]_(\d{1,2})([A-Z])([A-Z]{2})_(\d{4})(\d{2})\d{2}_\d+_L2A$/.exec(id)
   if (!match) return null
@@ -74,7 +74,7 @@ export function scenePrefix(id: string): string | null {
 export function searchUrl(square: string, maxCloudCover: number, now: Date): string {
   const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - MONTHS_BACK, now.getUTCDate()))
   const query = {
-    // El catálogo escribe las zonas 1 a 9 sin cero inicial.
+    // The catalog writes zones 1 to 9 without a leading zero.
     'grid:code': { eq: `MGRS-${Number(square.slice(0, 2))}${square.slice(2)}` },
     'eo:cloud_cover': { lte: maxCloudCover },
   }
@@ -89,17 +89,17 @@ export function searchUrl(square: string, maxCloudCover: number, now: Date): str
   return `${CATALOG}?${params}`
 }
 
-/** Una sola consulta de pocos KB. Recorrer el archivo exige unas veinte. */
+/** A single request of a few KB. Walking the archive takes about twenty. */
 async function searchCatalog(square: string, maxCloudCover: number): Promise<Scene[]> {
   const url = searchUrl(square, maxCloudCover, new Date())
-  const { features } = await fetchJson<{ features: StacItem[] }>('El catálogo de Sentinel-2', url, 8_000)
+  const { features } = await fetchJson<{ features: StacItem[] }>('The Sentinel-2 catalog', url, 8_000)
   return features.flatMap((item) => {
     const prefix = scenePrefix(item.id)
     return prefix ? [toScene(item.id, prefix, item)] : []
   })
 }
 
-/** Una pasada reprocesada aparece varias veces. Deja una por satélite, zona con datos y momento. */
+/** A reprocessed pass appears several times. Keeps one per satellite, data area and time. */
 export function withoutRepeats<T extends Pick<Scene, 'capturedAt' | 'satellite' | 'footprint'>>(scenes: T[]): T[] {
   const seen = new Set<string>()
   return scenes.filter(({ capturedAt, satellite, footprint }) => {
@@ -123,10 +123,10 @@ async function listArchive(square: string, maxCloudCover: number): Promise<Scene
   return usable
 }
 
-// Se guarda la promesa para que varias teselas simultáneas compartan una sola búsqueda.
+// The promise is stored so that simultaneous tiles share a single search.
 const cache = new LRUCache<string, Promise<Scene[]>>({ max: 500, ttl: 30 * 60_000 })
 
-/** Escenas recientes del cuadrado, de la más nueva a la más vieja. */
+/** Recent scenes of the square, from newest to oldest. */
 export function recentScenes(square: string, maxCloudCover: number): Promise<Scene[]> {
   const key = `${square}:${maxCloudCover}`
   let found = cache.get(key)

@@ -3,7 +3,7 @@ import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { readWindow } from '../src/sentinel/raster.js'
 
-it('arma una ventana que cruza varios bloques', async () => {
+it('builds a window that crosses several blocks', async () => {
   const size = 600
   const pixels = Uint8Array.from({ length: size * size * 3 }, (_, i) => (i * 31 + Math.floor(i / 1800) * 7) % 251)
   const file = await sharp(pixels, { raw: { width: size, height: size, channels: 3 } })

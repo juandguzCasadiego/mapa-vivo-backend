@@ -1,4 +1,4 @@
-# Plano para publicar la API en Render. Se carga desde New > Blueprint.
+# Blueprint to publish the API on Render. Loaded from New > Blueprint.
 services:
   - type: web
     name: mapa-vivo-backend

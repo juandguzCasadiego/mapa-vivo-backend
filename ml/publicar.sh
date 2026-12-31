@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Lleva los datos del día a developer y después a main.
-# Si developer tiene código sin publicar, a main solo pasan los datos.
+# Takes the data of the day to developer and then to main.
+# If developer has unpublished code, only the data goes to main.
 set -euo pipefail
 ARCHIVOS=(data/colombia.csv data/colombia-resumen.json data/colombia-pasadas.json)
-MENSAJE="Actualiza los edificios del $(TZ=America/Bogota date +%F) (generado automáticamente)"
+MENSAJE="Update the buildings of $(TZ=America/Bogota date +%F) (automatic)"
 
 git config user.name "$(git log -1 --no-merges --format=%an)"
 git config user.email "$(git log -1 --no-merges --format=%ae)"
 if git diff --quiet -- "${ARCHIVOS[@]}"; then
-  echo "Hoy no hubo cambios."
+  echo "No changes today."
   exit 0
 fi
 copia=$(mktemp -d)
@@ -28,9 +28,9 @@ git push -q origin developer
 
 git checkout -q -B main origin/main
 if git diff --quiet main developer -- . ':!data'; then
-  git merge -q --no-ff developer -m "Integra developer en main, datos del día"
+  git merge -q --no-ff developer -m "Merge developer into main, data of the day"
 else
-  echo "developer tiene código sin publicar: a main pasan solo los datos."
+  echo "developer has unpublished code: only the data goes to main."
   guardar
 fi
 git push -q origin main

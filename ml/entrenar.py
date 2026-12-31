@@ -1,4 +1,4 @@
-"""Entrena los modelos, mide qué tan bien generalizan y escribe los focos para el mapa."""
+"""Trains the models, measures how well they generalize and writes the spots for the map."""
 
 import json
 import os
@@ -18,15 +18,15 @@ from rasgos import normalizar, rasgos
 from zonas import zonas_permitidas
 
 SALIDA = Path(__file__).parent.parent / "data"
-# Desde cuántos edificios una celda de 160 m cuenta como caserío.
+# How many buildings make a 160 m cell count as a settlement.
 EDIFICIOS_CASERIO = 4
 VOTOS_MINIMOS = 3
-# En un mapa molesta más una falsa alarma que un caserío sin marcar.
+# On a map a false alarm is worse than an unmarked settlement.
 PRECISION_BUSCADA = 0.75
-# Un grupo mayor a 1 km² ya es un pueblo o una ciudad.
+# A group larger than 1 km² is already a town or a city.
 CELDAS_MAXIMAS = 40
 NEGATIVOS_POR_POSITIVO = 8
-# Con menos precisión que esta en su zona, un foco sin edificios conocidos suele ser falso.
+# With less precision than this in its area, a spot without known buildings is usually false.
 PRECISION_PARA_SOSPECHAS = 0.6
 MAX_MUESTRAS_RED = 24_000
 PLIEGUES = 5
@@ -44,8 +44,8 @@ def submuestra(y: np.ndarray, azar, maximo: int | None = None) -> np.ndarray:
 
 
 def cruzar(x, donde, conteo, grupo, imagenes):
-    """Predice cada zona con modelos que nunca la vieron."""
-    # Entre 1 y 3 edificios no es ni caserío ni terreno vacío: no se usa para entrenar ni medir.
+    """Predicts each area with models that never saw it."""
+    # Between 1 and 3 buildings is neither a settlement nor empty land: not used to train or measure.
     y = np.where(conteo >= EDIFICIOS_CASERIO, 1, np.where(conteo == 0, 0, -1))
     nombres = [*modelos_de_tabla(), "Red convolucional"]
     puntaje = {n: np.zeros(len(y), np.float32) for n in nombres}
@@ -56,7 +56,7 @@ def cruzar(x, donde, conteo, grupo, imagenes):
     for vuelta, (resto, prueba) in enumerate(GroupKFold(min(PLIEGUES, len(set(grupo)))).split(x, y, grupo)):
         inicio = time.time()
         azar = np.random.default_rng(SEMILLA + vuelta)
-        # Los umbrales se eligen con zonas de control, distintas a las de entrenamiento y a las de prueba.
+        # Thresholds are chosen with control areas, different from the training and test ones.
         con_casos = [g for g in np.unique(grupo[resto]) if (y[resto][grupo[resto] == g] == 1).sum() >= 10]
         control_g = azar.choice(con_casos, max(1, len(con_casos) // 4), replace=False)
         control = resto[np.isin(grupo[resto], control_g) & (y[resto] >= 0)]
@@ -81,7 +81,7 @@ def cruzar(x, donde, conteo, grupo, imagenes):
         red = RedEntrenada(parches).fit(donde[para_red], y[para_red], donde[revisar], y[revisar])
         usar("Red convolucional", red.predict(donde[control]), red.predict(donde[prueba]))
 
-        # Un foco necesita el acuerdo de varios modelos y una confianza media alta.
+        # A spot needs several models to agree and a high average confidence.
         junto = np.mean(en_control, axis=0)
         acuerdo = votos >= VOTOS_MINIMOS
         corte = umbral_preciso(y[control], np.where(acuerdo, junto, 0), PRECISION_BUSCADA)
@@ -111,7 +111,7 @@ def medir(y, puntaje, voto, confianza, publicar) -> dict:
 
 
 def agrupar(escena: Escena, publicar, votos, confianza, conteo) -> list[dict]:
-    """Une celdas vecinas en un foco."""
+    """Joins neighboring cells into one spot."""
     grupos, total = label(publicar, structure=np.ones((3, 3)))
     paso = PIXEL_M * CELDA_PX
     focos = []
@@ -125,7 +125,7 @@ def agrupar(escena: Escena, publicar, votos, confianza, conteo) -> list[dict]:
         este = escena.transform.c + (np.average(columnas, weights=peso) + 0.5) * paso
         norte = escena.transform.f - (np.average(filas, weights=peso) + 0.5) * paso
         lon, lat = transform(escena.crs, "EPSG:4326", [este], [norte])
-        # Se mira una celda más allá, porque el borde del foco es aproximado.
+        # One more cell is checked, because the edge of the spot is approximate.
         edificios = int(conteo[binary_dilation(dentro, np.ones((3, 3)))].sum())
         focos.append(
             {
@@ -147,7 +147,7 @@ def agrupar(escena: Escena, publicar, votos, confianza, conteo) -> list[dict]:
 
 
 def seleccionar(focos: list[dict], por_zona: dict) -> list[dict]:
-    """Quita los focos sin confirmar de las zonas donde los modelos se equivocan mucho."""
+    """Removes unconfirmed spots from areas where the models are often wrong."""
     return [
         f
         for f in focos
@@ -167,7 +167,7 @@ def main() -> None:
         inicio = time.time()
         try:
             escena = componer(zona, f"{hoy.year}-01-01", hoy.isoformat())
-        except Exception as error:  # Una zona sin imágenes no debe detener las demás.
+        except Exception as error:  # An area without images must not stop the others.
             print(f"{zona.nombre}: omitida, {error}", flush=True)
             continue
         conteo = contar_edificios(escena, edificios[zona.nombre])

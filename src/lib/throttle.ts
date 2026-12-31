@@ -1,4 +1,4 @@
-/** Ejecuta tareas de una en una, dejando al menos `gapMs` entre el inicio de cada una. */
+/** Runs tasks one by one, leaving at least `gapMs` between their starts. */
 export function createThrottle(gapMs: number): <T>(task: () => Promise<T>) => Promise<T> {
   let tail: Promise<unknown> = Promise.resolve()
   let lastStart = -Infinity

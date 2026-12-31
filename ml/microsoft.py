@@ -1,4 +1,4 @@
-"""Edificios de Microsoft, para llenar los huecos de los datos de Google."""
+"""Microsoft buildings, to fill the gaps in the Google data."""
 
 import gzip
 import json
@@ -9,14 +9,14 @@ import numpy as np
 import pandas as pd
 import requests
 
-# La lista vive en una carpeta con fecha. Al actualizarla conviene revisar el repositorio
+# The list lives in a dated folder. When updating it, check the repository
 # microsoft/GlobalMLBuildingFootprints.
 LISTA = "https://bfppub.blob.core.windows.net/%24web/2026-08-13/dataset-links.csv"
 METROS_POR_GRADO = 111_195
 
 
 def caja_de(quadkey: str) -> tuple[float, float, float, float]:
-    """Oeste, sur, este y norte de una tesela de Bing."""
+    """West, south, east and north of a Bing tile."""
     x = y = 0
     for cifra in quadkey:
         x, y = 2 * x + (int(cifra) & 1), 2 * y + (int(cifra) >> 1)
@@ -26,7 +26,7 @@ def caja_de(quadkey: str) -> tuple[float, float, float, float]:
 
 
 def medir(linea: str) -> tuple[float, float, float, float] | None:
-    """Longitud, latitud, área y confianza de un edificio. La confianza es -1 si no la trae."""
+    """Longitude, latitude, area and confidence of a building. Confidence is -1 if missing."""
     rasgo = json.loads(linea)
     forma = rasgo["geometry"]
     if forma["type"] != "Polygon":
