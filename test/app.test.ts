@@ -80,6 +80,18 @@ it('acompaña cada municipio con su historia y un rango, nunca con un punto', as
   }
 })
 
+it('compares every coca municipality with the typical ones', async () => {
+  const { municipalities, associations } = (await app.inject('/api/coca')).json() as {
+    municipalities: { features: { properties: { codigo: string } }[] }
+    associations: { factores: { clave: string; con_coca: number; sin_coca: number }[]; municipios: Record<string, (number | null)[]> }
+  }
+  const road = associations.factores.find((f) => f.clave === 'via')!
+  expect(road.con_coca).toBeGreaterThan(road.sin_coca)
+  for (const { properties } of municipalities.features) {
+    expect(associations.municipios[properties.codigo]).toHaveLength(associations.factores.length)
+  }
+})
+
 it('entrega los grupos pequeños por zona', async () => {
   const index = (await app.inject('/api/groups')).json() as { total: number; departamentos: string[]; zonas: string[] }
   expect(index.departamentos.length).toBeGreaterThanOrEqual(30)

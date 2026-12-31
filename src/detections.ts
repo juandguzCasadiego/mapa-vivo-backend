@@ -28,6 +28,14 @@ export function cocaTrends(): Promise<unknown> {
   return trends
 }
 
+let associations: Promise<unknown> | null = null
+
+/** Values of each municipality next to the typical ones with and without coca. Not causes. */
+export function cocaAssociations(): Promise<unknown> {
+  associations ??= readFile(file('coca-asociaciones.json'), 'utf8').then((text) => JSON.parse(text) as unknown)
+  return associations
+}
+
 const cached = new Map<string, Promise<Detections>>()
 
 /** Lo que dejó el último entrenamiento. Cambia solo al publicar una versión nueva. */
