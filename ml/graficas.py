@@ -1,8 +1,8 @@
-"""Gráficas del análisis de la coca por municipio.
+"""Charts of the analysis of coca by municipality.
 
     python ml/graficas.py
 
-Las usa también el cuaderno. Necesita ml/requirements-cuaderno.txt.
+The notebook uses them too. Requires ml/requirements-notebook.txt.
 """
 
 import json
@@ -19,7 +19,7 @@ from matplotlib.patches import Patch
 CARPETA = coca.DATOS.parent / "docs" / "coca"
 TINTA, SUAVE, REJILLA, FONDO = "#1f1f1d", "#66645f", "#e4e2dc", "#fcfcfb"
 ROSA, GRIS = "#a81c60", "#c9c6be"
-FUENTE = "Fuente: SIMCI/Ministerio de Justicia (datos.gov.co). Totales por municipio: no señalan ningún lugar dentro de él."
+FUENTE = "Source: SIMCI/Ministry of Justice (datos.gov.co). Totals by municipality: they do not point to any place inside it."
 ESTILO = {
     "text.color": TINTA,
     "axes.edgecolor": REJILLA,
@@ -30,29 +30,30 @@ ESTILO = {
     "savefig.facecolor": FONDO,
 }
 CAMBIOS = [
-    (-0.5, "#1c5cab", "Baja más de 50 %"),
-    (-0.2, "#86b6ef", "Baja 20 a 50 %"),
-    (0.2, "#cfcdc6", "Estable (±20 %)"),
-    (0.5, "#f0a08f", "Sube 20 a 50 %"),
-    (1.0, "#d9503f", "Sube 50 a 100 %"),
-    (np.inf, "#8f1f1a", "Sube a más del doble"),
+    (-0.5, "#1c5cab", "Down more than 50%"),
+    (-0.2, "#86b6ef", "Down 20 to 50%"),
+    (0.2, "#cfcdc6", "Stable (±20%)"),
+    (0.5, "#f0a08f", "Up 20 to 50%"),
+    (1.0, "#d9503f", "Up 50 to 100%"),
+    (np.inf, "#8f1f1a", "More than doubled"),
 ]
+TENDENCIA = {"sube": "rising", "baja": "falling", "estable": "stable", "aparece": "new", "sin coca": "no coca"}
 plt.rcParams.update(ESTILO)
 
 
 def leer() -> tuple[dict, dict, dict, list]:
-    """Tendencias, municipios con coca, resultados de causas y límites."""
+    """Trends, municipalities with coca, results of causas.py and boundaries."""
     abrir = lambda ruta: json.loads(ruta.read_text())  # noqa: E731
     municipios = {f["properties"]["codigo"]: f["properties"] for f in abrir(coca.DATOS / "coca.geojson")["features"]}
     return abrir(tendencias.SALIDA), municipios, abrir(causas.SALIDA), abrir(coca.LIMITES)["features"]
 
 
 def miles(valor: float) -> str:
-    return f"{valor:,.0f}".replace(",", ".")
+    return f"{valor:,.0f}"
 
 
-def coma(valor: float, cifras: int = 1) -> str:
-    return f"{valor:.{cifras}f}".replace(".", ",")
+def decimal(valor: float, cifras: int = 1) -> str:
+    return f"{valor:.{cifras}f}"
 
 
 def titular(figura: Figure, titulo: str, detalle: str, fuente: str = FUENTE) -> None:
@@ -93,7 +94,7 @@ def pais(serie) -> Figure:
     eje.grid(axis="y", color=REJILLA, lw=0.8)
     limpiar(eje)
     veces = total[2024] / total[2012]
-    titular(figura, f"La coca se multiplicó por {coma(veces)} desde 2012", "Hectáreas sembradas a 31 de diciembre de cada año")
+    titular(figura, f"Coca is {decimal(veces)} times what it was in 2012", "Hectares planted on December 31 of each year")
     return figura
 
 
@@ -126,9 +127,9 @@ def mapa_de_cambios(datos: dict, limites: list) -> Figure:
         ("Solano", -73.0, 0.0, -72.4, -3),
     ):
         eje.annotate(nombre, punto, (x, y), fontsize=10.5, arrowprops={"arrowstyle": "-", "color": SUAVE, "lw": 0.8})
-    claves = [Patch(color=c, label=n) for _, c, n in CAMBIOS] + [Patch(color="#f1efe9", label="Menos de 20 hectáreas")]
-    eje.legend(handles=claves, loc="upper right", frameon=False, fontsize=10.5, title="Cambio en 2024", title_fontsize=11, alignment="left")
-    titular(figura, "La coca crece en Cauca y Nariño, y baja en buena parte de Caquetá", "Hectáreas de 2024 frente al promedio de 2021 a 2023, por municipio")
+    claves = [Patch(color=c, label=n) for _, c, n in CAMBIOS] + [Patch(color="#f1efe9", label="Less than 20 hectares")]
+    eje.legend(handles=claves, loc="upper right", frameon=False, fontsize=10.5, title="Change in 2024", title_fontsize=11, alignment="left")
+    titular(figura, "Coca grows in Cauca and Nariño, and falls in much of Caquetá", "Hectares in 2024 against the average of 2021 to 2023, by municipality")
     return figura
 
 
@@ -150,12 +151,12 @@ def veinte_municipios(datos: dict, municipios: dict) -> Figure:
         eje.tick_params(labelsize=9)
         lugar = municipios[codigo]
         eje.set_title(lugar["municipio"].replace("San Andrés de ", ""), loc="left", fontsize=12, weight="bold", pad=19)
-        eje.text(0, 1.045, f"{lugar['departamento']}, {miles(serie[-1])} ha, {todos[codigo]['tendencia']}", transform=eje.transAxes, fontsize=9.5, color=SUAVE)
+        eje.text(0, 1.045, f"{lugar['departamento']}, {miles(serie[-1])} ha, {TENDENCIA[todos[codigo]['tendencia']]}", transform=eje.transAxes, fontsize=9.5, color=SUAVE)
     parte = 100 * sum(todos[c]["serie"][-1] for c in primeros) / total
     titular(
         figura,
-        f"Veinte municipios suman el {parte:.0f} % de la coca del país",
-        "Hectáreas por año, 2001 a 2024. Cada recuadro tiene su propia escala. La barra gris es el rango probable para 2025 (8 de cada 10 casos)",
+        f"Twenty municipalities hold {parte:.0f}% of the country's coca",
+        "Hectares per year, 2001 to 2024. Each panel has its own scale. The gray bar is the likely range for 2025 (8 of every 10 cases)",
     )
     return figura
 
@@ -164,11 +165,11 @@ def proyeccion(resultado: dict) -> Figure:
     dicho = resultado["proyectar"]
     figura = plt.figure(figsize=(12, 5.4))
     filas = [("Same as last year", dicho["Same as last year"])]
-    for juego, nota in (("Coca and its surroundings", ""), ("With the context", " + contexto")):
+    for juego, nota in (("Coca and its surroundings", ""), ("With the context", " + context")):
         filas += [(f"{n}{nota}", e) for n, e in dicho[juego].items()]
     eje = figura.add_axes([0.27, 0.13, 0.64, 0.66])
-    barras(eje, [(n, 100 * e) for n, e in sorted(filas, key=lambda f: f[1])], lambda v: f"{coma(v)} %", "Same as last year")
-    titular(figura, "Ningún modelo le gana a suponer que todo sigue igual", "Parte de las hectáreas mal asignada al proyectar 2022, 2023 y 2024. Menos es mejor")
+    barras(eje, [(n, 100 * e) for n, e in sorted(filas, key=lambda f: f[1])], lambda v: f"{decimal(v)}%", "Same as last year")
+    titular(figura, "No model beats assuming that nothing changes", "Share of hectares misplaced when forecasting 2022, 2023 and 2024. Lower is better")
     return figura
 
 
@@ -176,13 +177,13 @@ def que_los_distingue(resultado: dict) -> Figure:
     dicho = resultado["distinguir"]
     figura = plt.figure(figsize=(12, 5.8))
     eje = figura.add_axes([0.34, 0.11, 0.58, 0.68])
-    barras(eje, [(f["factor"], f["peso"]) for f in dicho["factores"] if f["peso"] >= 0.1], coma)
-    auc = coma(dicho["auc"][dicho["modelo"]], 2)
+    barras(eje, [(f["factor"], f["peso"]) for f in dicho["factores"] if f["peso"] >= 0.1], decimal)
+    auc = decimal(dicho["auc"][dicho["modelo"]], 2)
     titular(
         figura,
-        "Lejos de las vías, extensos y con más violencia: así son los municipios con coca",
-        f"Puntos de acierto (AUC) que pierde el modelo si se revuelve cada dato. Con todos acierta {auc}, y al azar sería 0,50",
-        "Son asociaciones, no causas. Fuentes: datos.gov.co (SIMCI, INVIAS, DNP, UPRA, Ministerios de Educación y Defensa).",
+        "Far from roads, large and more violent: what coca municipalities have in common",
+        f"Points of accuracy (AUC) the model loses when each factor is shuffled. With all of them it scores {auc}, and chance would be 0.50",
+        "These are associations, not causes. Sources: datos.gov.co (SIMCI, INVIAS, DNP, UPRA, Ministries of Education and Defense).",
     )
     return figura
 
@@ -192,11 +193,11 @@ def main() -> None:
     serie = tendencias.leer_historia([r["properties"]["MPIO_CCNCT"] for r in limites])[0]
     CARPETA.mkdir(parents=True, exist_ok=True)
     for nombre, figura in {
-        "coca_en_el_pais": pais(serie),
-        "coca_mapa_de_cambios": mapa_de_cambios(datos, limites),
-        "coca_20_municipios": veinte_municipios(datos, municipios),
-        "coca_que_dice_el_modelo": proyeccion(resultado),
-        "coca_que_distingue_a_los_municipios": que_los_distingue(resultado),
+        "coca_in_the_country": pais(serie),
+        "coca_map_of_changes": mapa_de_cambios(datos, limites),
+        "coca_20_municipalities": veinte_municipios(datos, municipios),
+        "coca_what_the_model_says": proyeccion(resultado),
+        "coca_what_sets_municipalities_apart": que_los_distingue(resultado),
     }.items():
         figura.savefig(CARPETA / f"{nombre}.png", dpi=125)
         plt.close(figura)
