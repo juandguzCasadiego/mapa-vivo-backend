@@ -1,4 +1,4 @@
-"""Lee una pasada de Sentinel-2 solo donde hay puntos de interés."""
+"""Reads a Sentinel-2 pass only where there are points of interest."""
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -16,7 +16,7 @@ from datos import BANDAS, CATALOGO, VISIBLE, pedir
 PARCHE = 24
 MITAD = PARCHE // 2
 NUBES_MAXIMAS = 80
-# Con menos parches no se sabe cuáles son los colores normales de la pasada.
+# With fewer patches the normal colors of the pass are unknown.
 PUNTOS_MINIMOS = 8
 
 
@@ -30,7 +30,7 @@ class Pasada:
 
 
 def buscar_pasadas(desde: datetime, hasta: datetime) -> list[Pasada]:
-    """Todas las pasadas sobre Colombia entre dos momentos, página por página."""
+    """Every pass over Colombia between two moments, page by page."""
     cuerpo = {
         "collections": ["sentinel-2-l2a"],
         "bbox": list(CAJA),
@@ -66,7 +66,7 @@ def buscar_pasadas(desde: datetime, hasta: datetime) -> list[Pasada]:
 
 
 def leer_bloques(url: str, filas: np.ndarray, columnas: np.ndarray, lado: int) -> np.ndarray:
-    """Parches cuadrados desde esa fila y columna. Baja solo los bloques que tocan."""
+    """Square patches from that row and column. Downloads only the blocks they touch."""
     with rasterio.open(url) as fuente:
         alto, ancho = fuente.shape
         bf, bc = fuente.block_shapes[0]
@@ -76,7 +76,7 @@ def leer_bloques(url: str, filas: np.ndarray, columnas: np.ndarray, lado: int) -
             for dc in (0, lado - 1)
             for f, c in zip(((filas + df) // bf).tolist(), ((columnas + dc) // bc).tolist())
         }
-        # Las páginas que nadie escribe no ocupan memoria.
+        # Pages nobody writes take no memory.
         lienzo = np.zeros((alto, ancho), np.uint16)
         for f, c in sorted(tocados):
             y, x = f * bf, c * bc
@@ -86,7 +86,7 @@ def leer_bloques(url: str, filas: np.ndarray, columnas: np.ndarray, lado: int) -
 
 
 def ubicar(pasada: Pasada, lon: np.ndarray, lat: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Índice, fila y columna de los puntos cuyo parche cabe en la pasada."""
+    """Index, row and column of the points whose patch fits in the pass."""
     with rasterio.open(pasada.recursos["blue"]) as fuente:
         crs, matriz, (alto, ancho) = fuente.crs, fuente.transform, fuente.shape
     xs, ys = (np.array(v) for v in transform("EPSG:4326", crs, lon.tolist(), lat.tolist()))
@@ -97,14 +97,14 @@ def ubicar(pasada: Pasada, lon: np.ndarray, lat: np.ndarray) -> tuple[np.ndarray
 
 
 def leer_parches(pasada: Pasada, lon: np.ndarray, lat: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Índices de los puntos que se ven sin nubes, y sus parches de reflectancia."""
+    """Indexes of the points seen without clouds, and their reflectance patches."""
     nada = np.empty(0, int), np.empty((0, len(BANDAS), PARCHE, PARCHE), np.float32)
     indice, fila, columna = ubicar(pasada, lon, lat)
     if len(indice) == 0:
         return nada
     clase = leer_bloques(pasada.recursos["scl"], fila // 2, columna // 2, MITAD)
     limpio = np.isin(clase, VISIBLE)
-    # El centro debe verse del todo, y casi todo lo que lo rodea.
+    # The center must be fully visible, and almost all of its surroundings.
     claro = limpio[:, 4:8, 4:8].all((1, 2)) & (limpio.mean((1, 2)) > 0.9)
     indice, fila, columna = indice[claro], fila[claro], columna[claro]
     if len(indice) < PUNTOS_MINIMOS:
@@ -113,7 +113,7 @@ def leer_parches(pasada: Pasada, lon: np.ndarray, lat: np.ndarray) -> tuple[np.n
     def banda(nombre: str) -> np.ndarray:
         if not nombre.startswith("swir"):
             return leer_bloques(pasada.recursos[nombre], fila, columna, PARCHE)
-        # Estas bandas son de 20 m: cada píxel se repite para igualar a las demás.
+        # These bands are 20 m: each pixel is repeated to match the others.
         grueso = leer_bloques(pasada.recursos[nombre], fila // 2, columna // 2, MITAD + 1)
         doble = grueso.repeat(2, axis=1).repeat(2, axis=2)
         return np.stack([p[f % 2 : f % 2 + PARCHE, c % 2 : c % 2 + PARCHE] for p, f, c in zip(doble, fila, columna)])
@@ -129,7 +129,7 @@ def cociente(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 
 def normalizar_parches(parches: np.ndarray, referencia: np.ndarray) -> np.ndarray:
-    """Mide cada capa respecto a lo habitual en los parches de referencia de la misma pasada."""
+    """Measures each layer against what is usual in the reference patches of the same pass."""
 
     def capas(p: np.ndarray) -> np.ndarray:
         azul, verde, rojo, nir, swir1, swir2 = p.transpose(1, 0, 2, 3)
@@ -154,7 +154,7 @@ def normalizar_parches(parches: np.ndarray, referencia: np.ndarray) -> np.ndarra
 
 
 def rasgos_parche(p: np.ndarray) -> np.ndarray:
-    """Compara el centro del parche con lo que lo rodea."""
+    """Compares the center of the patch with its surroundings."""
     ys, xs = np.mgrid[-MITAD:MITAD, -MITAD:MITAD]
     radio = np.maximum(np.abs(ys), np.abs(xs))
     medio, borde, fondo = p[:, :, radio <= 1], p[:, :, (radio > 1) & (radio <= 4)], p[:, :, radio > 6]

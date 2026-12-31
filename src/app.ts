@@ -63,7 +63,7 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
     const status = (error as { statusCode?: number }).statusCode ?? 500
     if (status < 500) return reply.code(status).send({ message: (error as Error).message })
     request.log.error(error)
-    return reply.code(500).send({ message: 'Error interno del servidor' })
+    return reply.code(500).send({ message: 'Internal server error' })
   })
 
   app.get('/api/health', () => ({ status: 'ok', aircraftZones: hub.activeZones }))
@@ -153,7 +153,7 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
     },
     async (request, reply) => {
       const { z, x, y } = request.params
-      if (x >= 2 ** z || y >= 2 ** z) return reply.code(404).send({ message: 'La tesela no existe' })
+      if (x >= 2 ** z || y >= 2 ** z) return reply.code(404).send({ message: 'The tile does not exist' })
       const image = await sentinelTile(z, x, y, config.maxCloudCover, () => !request.raw.socket.destroyed && !reply.raw.closed)
       return reply.type('image/webp').header('cache-control', 'public, max-age=1800').send(image)
     },
@@ -164,7 +164,7 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
     socket.on('message', (raw) => {
       const view = parseView(raw.toString())
       if (!view) {
-        socket.send(JSON.stringify({ type: 'error', message: 'La vista enviada no es válida' }))
+        socket.send(JSON.stringify({ type: 'error', message: 'The view sent is not valid' }))
         return
       }
       leave()

@@ -1,18 +1,18 @@
 import { openRaster, readWindow, type PixelWindow } from './raster.js'
 import type { Scene } from './scenes.js'
 
-// Clases del mapa SCL de Sentinel-2: sombra de nube, nube media, nube densa y cirros.
+// Classes of the Sentinel-2 SCL map: cloud shadow, medium cloud, dense cloud and cirrus.
 const HIDDEN = [3, 8, 9, 10]
-/** Con menos que esto tapado, la pasada más nueva es suficiente. */
+/** With less than this covered, the newest pass is good enough. */
 const ACCEPTABLE = 0.1
-/** Cuántas pasadas se comparan. Cada mapa de nubes pesa muy poco. */
+/** How many passes are compared. Each cloud map weighs very little. */
 const COMPARED = 8
 const MASK_RESOLUTION_M = 20
 
 type Box = Parameters<typeof readWindow>[1]
 type Source = Pick<Scene, 'maskUrl' | 'cloudCover'>
 
-/** Parte tapada por nubes o sombras, de 0 a 1. Lo que no tiene dato no cuenta. */
+/** Share covered by clouds or shadows, from 0 to 1. Pixels without data do not count. */
 export function hiddenShare({ data }: Pick<PixelWindow, 'data'>): number {
   let hidden = 0
   let valid = 0
@@ -30,14 +30,14 @@ async function shareIn(scene: Source, box: Box, resolution: number): Promise<num
     const window = await readWindow(await openRaster(scene.maskUrl), box, Math.max(MASK_RESOLUTION_M, resolution))
     return window ? hiddenShare(window) : 1
   } catch {
-    // Sin mapa de nubes queda la estimación de la escena completa.
+    // Without a cloud map, the estimate for the whole scene remains.
     return scene.cloudCover / 100
   }
 }
 
 /**
- * Pone primero la pasada más nueva que se ve despejada en la zona. Si ninguna lo
- * está, la menos tapada. Las demás conservan su orden, de nueva a vieja.
+ * Puts first the newest pass that looks clear over the area. If none does, the
+ * least covered one. The rest keep their order, from new to old.
  */
 export async function clearestFirst<T extends Source>(scenes: T[], box: Box, resolution: number): Promise<T[]> {
   let best: { scene: T; share: number } | null = null

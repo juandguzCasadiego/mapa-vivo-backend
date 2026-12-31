@@ -1,4 +1,4 @@
-"""Descarga las imágenes de Sentinel-2 de este año y los edificios de Google Open Buildings."""
+"""Downloads this year's Sentinel-2 images and the buildings from Google Open Buildings."""
 
 import gzip
 import io
@@ -24,14 +24,14 @@ PIXEL_M = 10
 CELDA_PX = 16
 MAX_ESCENAS = 8
 VISTAS_SUFICIENTES = 3
-# Clases de SCL que muestran el suelo: vegetación, suelo desnudo, agua y sin clasificar.
+# SCL classes that show the ground: vegetation, bare soil, water and unclassified.
 VISIBLE = [4, 5, 6, 7]
 
 
 @dataclass
 class Escena:
     zona: Zona
-    imagen: np.ndarray  # bandas, filas, columnas
+    imagen: np.ndarray  # bands, rows, columns
     valido: np.ndarray
     crs: str
     transform: rasterio.Affine
@@ -83,7 +83,7 @@ def leer(url: str, crs, matriz, alto, ancho, resampling) -> np.ndarray:
 
 
 def componer(zona: Zona, desde: str, hasta: str) -> Escena:
-    """Mediana de las pasadas más despejadas, sin nubes ni sombras."""
+    """Median of the clearest passes, without clouds or shadows."""
     crs, matriz, alto, ancho = rejilla(zona)
     pilas, mascaras, fechas = [], [], []
     vistas = np.zeros((alto, ancho), np.uint8)
@@ -94,7 +94,7 @@ def componer(zona: Zona, desde: str, hasta: str) -> Escena:
         try:
             clase = leer(recursos["scl"]["href"], crs, matriz, alto, ancho, Resampling.nearest)
             limpio = np.isin(clase, VISIBLE)
-            # No vale la pena bajar seis bandas de una pasada que casi no aporta.
+            # Six bands are not worth downloading from a pass that adds almost nothing.
             if (limpio & (vistas < VISTAS_SUFICIENTES)).mean() < 0.03:
                 continue
             bandas = np.stack(
@@ -131,9 +131,9 @@ def celdas_s2(zona: Zona) -> set[str]:
 
 
 def cargar_edificios(zonas: list[Zona], margen: float = 0.0) -> dict[str, pd.DataFrame]:
-    """Recorre cada archivo una vez y guarda solo los edificios de las zonas.
+    """Goes through each file once and keeps only the buildings of the areas.
 
-    El margen, en grados, incluye vecinos que quedan justo afuera.
+    The margin, in degrees, includes neighbors that fall just outside.
     """
     partes: dict[str, list[pd.DataFrame]] = {z.nombre: [] for z in zonas}
     por_celda: dict[str, list[Zona]] = {}

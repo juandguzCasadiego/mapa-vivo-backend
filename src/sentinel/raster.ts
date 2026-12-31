@@ -8,10 +8,10 @@ useNativeInflate()
 export interface Raster {
   width: number
   height: number
-  /** Esquina noroeste en UTM. */
+  /** Northwest corner in UTM. */
   west: number
   north: number
-  /** Metros por píxel de cada nivel, del más fino al más grueso. */
+  /** Meters per pixel of each level, from finest to coarsest. */
   levels: { image: GeoTIFFImage; resolution: number }[]
 }
 
@@ -24,7 +24,7 @@ export interface PixelWindow {
   resolution: number
 }
 
-// Cada archivo guarda hasta 2 MB de lo descargado. El valor normal es 6 MB.
+// Each file keeps up to 2 MB of what it downloads. The usual value is 6 MB.
 const SOURCE_OPTIONS = { maxRanges: 0, cacheSize: 32 }
 
 async function open(url: string): Promise<Raster> {
@@ -52,7 +52,7 @@ export function openRaster(url: string): Promise<Raster> {
   if (!found) {
     found = open(url).catch((error: unknown) => {
       cache.delete(url)
-      throw new UpstreamError('La imagen de Sentinel-2', String(error))
+      throw new UpstreamError('The Sentinel-2 image', String(error))
     })
     cache.set(url, found)
   }
@@ -64,8 +64,8 @@ interface Block {
   width: number
 }
 
-// Descomprimir un bloque es lo más caro y sirve para muchas teselas vecinas.
-// Cada bloque RGB ocupa 3 MB.
+// Decompressing a block is the most expensive step and serves many neighboring tiles.
+// Each RGB block takes 3 MB.
 const blocks = new LRUCache<string, Promise<Block>>({ max: 24 })
 const imageIds = new WeakMap<GeoTIFFImage, number>()
 let lastImageId = 0
@@ -89,16 +89,16 @@ function readBlock(image: GeoTIFFImage, column: number, row: number): Promise<Bl
   return found
 }
 
-// Vecinos extra que necesitan el realce y la interpolación en el borde.
+// Extra neighbors that sharpening and interpolation need at the edge.
 const MARGIN = 3
 
-/** Lee los píxeles que cubren el rectángulo UTM. Devuelve null si cae fuera. */
+/** Reads the pixels covering the UTM rectangle. Returns null if it falls outside. */
 export async function readWindow(
   raster: Raster,
   box: { west: number; south: number; east: number; north: number },
   targetResolution: number,
 ): Promise<PixelWindow | null> {
-  // El nivel más grueso que todavía tenga al menos el detalle pedido.
+  // The coarsest level that still has at least the requested detail.
   const level = raster.levels.findLast((l) => l.resolution <= targetResolution * 1.2) ?? raster.levels[0]!
   const { image, resolution } = level
   const left = Math.max(0, Math.floor((box.west - raster.west) / resolution) - MARGIN)

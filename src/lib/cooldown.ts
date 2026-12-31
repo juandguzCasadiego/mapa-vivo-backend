@@ -1,4 +1,4 @@
-/** Pausa creciente tras cada rechazo por exceso de consultas. Un éxito la reinicia. */
+/** Growing pause after each rejection for too many requests. A success resets it. */
 export class Cooldown {
   private until = 0
   private next: number
@@ -14,7 +14,7 @@ export class Cooldown {
     return Math.max(0, this.until - Date.now())
   }
 
-  /** Usa la espera que pide el servicio si es mayor que la propia. */
+  /** Uses the wait requested by the service if it is longer than its own. */
   start(requestedMs = 0): void {
     this.until = Date.now() + Math.max(this.next, requestedMs)
     this.next = Math.min(this.next * 2, this.maxMs)

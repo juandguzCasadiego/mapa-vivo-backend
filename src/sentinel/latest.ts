@@ -5,7 +5,7 @@ import { recentScenes, type Scene } from './scenes.js'
 
 const HALF_M = 50
 
-/** La pasada más reciente que se ve despejada en el punto. */
+/** The most recent pass that looks clear at the point. */
 export async function latestSceneAt(
   lon: number,
   lat: number,

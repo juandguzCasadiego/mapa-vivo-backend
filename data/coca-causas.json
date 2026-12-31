@@ -4,61 +4,61 @@
  "con_coca": 171,
  "comparacion": [
   {
-   "factor": "Distancia al mar",
+   "factor": "Distance to the sea",
    "clave": "mar",
    "con_coca": 124.5,
    "sin_coca": 219.9
   },
   {
-   "factor": "Distancia a la frontera",
+   "factor": "Distance to the border",
    "clave": "frontera",
    "con_coca": 157.3,
    "sin_coca": 219.8
   },
   {
-   "factor": "Distancia a una vía nacional",
+   "factor": "Distance to a national road",
    "clave": "via",
    "con_coca": 25.6,
    "sin_coca": 7.1
   },
   {
-   "factor": "Tamaño del municipio",
+   "factor": "Size of the municipality",
    "clave": "area",
    "con_coca": 1109.5,
    "sin_coca": 236.4
   },
   {
-   "factor": "Pobreza extrema (Sisbén)",
+   "factor": "Extreme poverty (Sisbén)",
    "clave": "pobreza",
    "con_coca": 0.473,
    "sin_coca": 0.361
   },
   {
-   "factor": "Cobertura en educación media",
+   "factor": "Upper secondary enrollment",
    "clave": "media",
    "con_coca": 34.333,
    "sin_coca": 46.45
   },
   {
-   "factor": "Menores por km²",
+   "factor": "People aged 5 to 16 per km²",
    "clave": "densidad",
    "con_coca": 4.565,
    "sin_coca": 10.107
   },
   {
-   "factor": "Homicidios frente a la población menor",
+   "factor": "Homicides per 1,000 people aged 5 to 16",
    "clave": "homicidios",
    "con_coca": 1.769,
    "sin_coca": 0.712
   },
   {
-   "factor": "Cultivos legales por km²",
+   "factor": "Legal crops per km²",
    "clave": "cultivos",
    "con_coca": 2.878,
    "sin_coca": 9.484
   },
   {
-   "factor": "Café y cacao por km²",
+   "factor": "Coffee and cocoa per km²",
    "clave": "cafe_cacao",
    "con_coca": 0.368,
    "sin_coca": 0.715
@@ -66,74 +66,74 @@
  ],
  "distinguir": {
   "auc": {
-   "Regresión logística": 0.869,
-   "Bosque aleatorio": 0.905,
-   "Árboles potenciados": 0.887
+   "Logistic regression": 0.869,
+   "Random forest": 0.905,
+   "Boosted trees": 0.887
   },
   "precision_media": {
-   "Regresión logística": 0.55,
-   "Bosque aleatorio": 0.633,
-   "Árboles potenciados": 0.589
+   "Logistic regression": 0.55,
+   "Random forest": 0.633,
+   "Boosted trees": 0.589
   },
   "al_azar": 0.152,
-  "modelo": "Bosque aleatorio",
+  "modelo": "Random forest",
   "factores": [
    {
-    "factor": "Distancia a una vía nacional",
+    "factor": "Distance to a national road",
     "clave": "via",
     "peso": 4.47,
     "coeficiente": 0.2
    },
    {
-    "factor": "Tamaño del municipio",
+    "factor": "Size of the municipality",
     "clave": "area",
     "peso": 3.64,
     "coeficiente": 0.59
    },
    {
-    "factor": "Homicidios frente a la población menor",
+    "factor": "Homicides per 1,000 people aged 5 to 16",
     "clave": "homicidios",
     "peso": 2.97,
     "coeficiente": 1.11
    },
    {
-    "factor": "Distancia al mar",
+    "factor": "Distance to the sea",
     "clave": "mar",
     "peso": 1.9,
     "coeficiente": -0.23
    },
    {
-    "factor": "Cultivos legales por km²",
+    "factor": "Legal crops per km²",
     "clave": "cultivos",
     "peso": 1.71,
     "coeficiente": -0.69
    },
    {
-    "factor": "Cobertura en educación media",
+    "factor": "Upper secondary enrollment",
     "clave": "media",
     "peso": 1.28,
     "coeficiente": -0.42
    },
    {
-    "factor": "Café y cacao por km²",
+    "factor": "Coffee and cocoa per km²",
     "clave": "cafe_cacao",
     "peso": 1.25,
     "coeficiente": 0.22
    },
    {
-    "factor": "Pobreza extrema (Sisbén)",
+    "factor": "Extreme poverty (Sisbén)",
     "clave": "pobreza",
     "peso": 0.15,
     "coeficiente": 0.48
    },
    {
-    "factor": "Distancia a la frontera",
+    "factor": "Distance to the border",
     "clave": "frontera",
     "peso": 0.13,
     "coeficiente": -0.15
    },
    {
-    "factor": "Menores por km²",
+    "factor": "People aged 5 to 16 per km²",
     "clave": "densidad",
     "peso": -0.09,
     "coeficiente": 0.01
@@ -142,16 +142,16 @@
   "auc_sin_homicidios": 0.895
  },
  "proyectar": {
-  "Igual al año anterior": 0.142,
-  "Solo la coca y su entorno": {
-   "Regresión": 0.229,
-   "Bosque aleatorio": 0.188,
-   "Árboles potenciados": 0.219
+  "Same as last year": 0.142,
+  "Coca and its surroundings": {
+   "Ridge regression": 0.229,
+   "Random forest": 0.188,
+   "Boosted trees": 0.219
   },
-  "Con el contexto": {
-   "Regresión": 0.234,
-   "Bosque aleatorio": 0.194,
-   "Árboles potenciados": 0.229
+  "With the context": {
+   "Ridge regression": 0.234,
+   "Random forest": 0.194,
+   "Boosted trees": 0.229
   }
  }
 }

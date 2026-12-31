@@ -15,7 +15,7 @@ def test_pobreza_usa_el_factor_de_expansion():
 
 
 def test_mide_la_distancia_a_la_via_y_no_al_vertice():
-    # Una vía recta de un grado, con vértices solo en las puntas.
+    # A straight road of one degree, with vertices only at the ends.
     puntos = c.puntos_de_vias([{"multiline": {"coordinates": [[[-75.0, 5.0], [-74.0, 5.0]]]}}, {}])
     geo = pd.DataFrame({"lon": [-74.5], "lat": [5.1]}, index=["x"])
     assert c.distancia_a_via(geo, puntos)["x"] == pytest.approx(11.1, abs=0.2)

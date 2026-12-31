@@ -6,14 +6,14 @@ interface Job {
 
 export class AbandonedError extends Error {
   constructor() {
-    super('Ya nadie espera esta imagen')
+    super('Nobody is waiting for this image anymore')
     this.name = 'AbandonedError'
   }
 }
 
 /**
- * Limita cuántas tareas corren a la vez. Atiende primero la más nueva, que es
- * lo que la persona está mirando, y descarta las que ya nadie espera.
+ * Limits how many tasks run at once. Serves the newest first, which is what the
+ * person is looking at, and drops those nobody is waiting for.
  */
 export class RecentFirstQueue {
   private waiting: Job[] = []

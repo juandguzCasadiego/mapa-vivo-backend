@@ -8,11 +8,11 @@ beforeAll(async () => {
 })
 afterAll(() => app.close())
 
-it('responde el estado', async () => {
+it('answers the status', async () => {
   expect((await app.inject('/api/health')).json()).toEqual({ status: 'ok', aircraftZones: 0 })
 })
 
-it('valida los parámetros', async () => {
+it('validates the parameters', async () => {
   expect((await app.inject('/api/cells?lon=200&lat=4')).statusCode).toBe(400)
   expect((await app.inject('/api/cells?lon=-74&lat=4&size=30')).statusCode).toBe(400)
   expect((await app.inject('/api/cells?lon=0&lat=88')).statusCode).toBe(422)
@@ -20,14 +20,14 @@ it('valida los parámetros', async () => {
   expect((await app.inject('/api/sentinel/11/5000/1')).statusCode).toBe(404)
 })
 
-it('entrega la cuadrícula', async () => {
+it('serves the grid', async () => {
   const response = await app.inject('/api/grid?west=-74.075&south=4.708&east=-74.07&north=4.713&size=100')
   expect(response.json().type).toBe('MultiLineString')
 })
 
 const inRioPure = (lon: number, lat: number) => lon > -71.3 && lon < -69.2 && lat > -3.2 && lat < -1
 
-it('no muestra caseríos donde viven pueblos indígenas en aislamiento', async () => {
+it('shows no settlements where isolated Indigenous peoples live', async () => {
   const response = await app.inject('/api/settlements')
   expect(response.statusCode).toBe(200)
   const { features } = response.json().settlements as { features: { geometry: { coordinates: [number, number] } }[] }
@@ -35,7 +35,7 @@ it('no muestra caseríos donde viven pueblos indígenas en aislamiento', async (
   expect(features.filter((f) => inRioPure(...f.geometry.coordinates))).toEqual([])
 })
 
-it('entrega una muestra del país y todos los edificios de cada zona', async () => {
+it('serves a sample of the country and every building of each area', async () => {
   const response = await app.inject('/api/buildings')
   expect(response.statusCode).toBe(200)
   const { total, departments, rows } = response.json() as { total: number; departments: { name: string; count: number }[]; rows: [number, number, number][] }
@@ -48,7 +48,7 @@ it('entrega una muestra del país y todos los edificios de cada zona', async () 
   expect((area.json() as { rows: number[][] }).rows).toContainEqual(rows[0])
 })
 
-it('entrega la coca por municipio, sin ningún punto', async () => {
+it('serves coca by municipality, without any point', async () => {
   const { summary, municipalities } = (await app.inject('/api/coca')).json() as {
     summary: { ano: number; hectareas: number; municipios: number }
     municipalities: { features: { properties: { municipio: string; hectareas: number }; geometry: { type: string } }[] }
@@ -58,23 +58,23 @@ it('entrega la coca por municipio, sin ningún punto', async () => {
   const sum = features.reduce((total, f) => total + f.properties.hectareas, 0)
   expect(Math.abs(sum / summary.hectareas - 1)).toBeLessThan(0.01)
   expect(features.filter((f) => f.properties.hectareas > 0).length).toBe(summary.municipios)
-  // El dato vale para el municipio entero, así que solo salen áreas.
+  // The data is about the whole municipality, so only areas come out.
   expect(features.every((f) => f.geometry.type.endsWith('Polygon'))).toBe(true)
   expect(features.some((f) => /Tumaco/.test(f.properties.municipio))).toBe(true)
 })
 
-it('acompaña cada municipio con su historia y un rango, nunca con un punto', async () => {
+it('gives each municipality its history and a range, never a point', async () => {
   const { municipalities, trends } = (await app.inject('/api/coca')).json() as {
     municipalities: { features: { properties: { codigo: string; hectareas: number } }[] }
     trends: { resumen: { modelo: string; errores: Record<string, number> }; municipios: Record<string, { serie: number[]; rango: [number, number] }> }
   }
-  // El modelo publicado no puede ser peor que suponer que todo sigue igual.
+  // The published model cannot be worse than assuming nothing changes.
   const { modelo, errores } = trends.resumen
-  expect(errores[modelo]).toBeLessThanOrEqual(errores['Igual al año anterior']!)
+  expect(errores[modelo]).toBeLessThanOrEqual(errores['Same as last year']!)
   for (const { properties } of municipalities.features.filter((f) => f.properties.hectareas >= 1)) {
     const { serie, rango } = trends.municipios[properties.codigo]!
     expect(serie).toHaveLength(24)
-    // Los dos archivos redondean por su lado.
+    // The two files round on their own.
     expect(Math.abs(serie.at(-1)! - properties.hectareas)).toBeLessThan(0.11)
     expect(rango[0]).toBeLessThanOrEqual(rango[1])
   }
@@ -92,7 +92,7 @@ it('compares every coca municipality with the typical ones', async () => {
   }
 })
 
-it('entrega los grupos pequeños por zona', async () => {
+it('serves the small groups by area', async () => {
   const index = (await app.inject('/api/groups')).json() as { total: number; departamentos: string[]; zonas: string[] }
   expect(index.departamentos.length).toBeGreaterThanOrEqual(30)
   let total = 0
@@ -106,12 +106,12 @@ it('entrega los grupos pequeños por zona', async () => {
   expect((await app.inject('/api/groups/900/0')).statusCode).toBe(400)
 })
 
-it('incluye Cayo Bolívar, que solo se conoce por una foto', async () => {
+it('includes Cayo Bolívar, known only from a photo', async () => {
   const { rows } = (await app.inject('/api/groups/-163/24')).json() as { rows: unknown[][] }
   expect(rows).toContainEqual([-81.47443, 12.40001, expect.any(Number), 3, null, '2021-04-11'])
 })
 
-it('no entrega edificios donde viven pueblos indígenas en aislamiento', async () => {
+it('serves no buildings where isolated Indigenous peoples live', async () => {
   for (let x = -143; x < -138; x++) {
     for (let y = -7; y < -2; y++) {
       const { rows } = (await app.inject(`/api/buildings/${x}/${y}`)).json() as { rows: [number, number][] }

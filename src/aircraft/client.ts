@@ -8,12 +8,12 @@ export interface Aircraft {
   type: string | null
   lon: number
   lat: number
-  /** Metros. Cero cuando está en tierra. */
+  /** Meters. Zero when on the ground. */
   altitude: number | null
-  /** Kilómetros por hora. */
+  /** Kilometers per hour. */
   speed: number | null
   heading: number | null
-  /** Segundos desde la última posición recibida. */
+  /** Seconds since the last position received. */
   age: number
 }
 
@@ -54,12 +54,12 @@ export function parseAircraft(raw: RawAircraft[]): Aircraft[] {
   return parsed
 }
 
-// adsb.fi permite una consulta por segundo. El margen evita rozar el límite.
+// adsb.fi allows one request per second. The margin keeps clear of the limit.
 const throttle = createThrottle(1_200)
-// Los rechazos también cuentan para el límite, así que insistir alarga el bloqueo.
+// Rejections also count toward the limit, so insisting makes the block longer.
 const cooldown = new Cooldown(30_000, 5 * 60_000)
 
-/** Consulta solo si no hay una pausa activa. Se revisa al salir de la cola. */
+/** Requests only if there is no active pause. Checked when leaving the queue. */
 async function query(url: string): Promise<{ ac?: RawAircraft[] }> {
   if (cooldown.remainingMs > 0) throw new RateLimitError(SOURCE, cooldown.remainingMs)
   try {

@@ -22,7 +22,7 @@ async function read(name: string): Promise<Detections> {
 
 let trends: Promise<unknown> | null = null
 
-/** Serie, tendencia y rango probable de cada municipio con coca, por código del DANE. */
+/** Series, trend and likely range of each municipality with coca, by DANE code. */
 export function cocaTrends(): Promise<unknown> {
   trends ??= readFile(file('coca-tendencias.json'), 'utf8').then((text) => JSON.parse(text) as unknown)
   return trends
@@ -38,7 +38,7 @@ export function cocaAssociations(): Promise<unknown> {
 
 const cached = new Map<string, Promise<Detections>>()
 
-/** Lo que dejó el último entrenamiento. Cambia solo al publicar una versión nueva. */
+/** What the last training left. It only changes when a new version is published. */
 export function detected(name: 'caserios' | 'coca'): Promise<Detections> {
   let found = cached.get(name)
   if (!found) cached.set(name, (found = read(name)))

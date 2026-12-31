@@ -73,7 +73,7 @@ def test_une_las_dos_fuentes_sin_repetir():
     m = 1 / 111_195
     tabla = lambda xs, areas: pd.DataFrame({"lon": -74.6 + np.array(xs) * m, "lat": 0.0, "area": areas, "conf": 0.9})  # noqa: E731
     google = tabla([0, 300], [40, 40])
-    # El primero ya lo tiene Google, los dos siguientes son pedazos del mismo techo y el último es una laguna.
+    # Google already has the first, the next two are pieces of the same roof and the last one is a lagoon.
     otra = tabla([12, 60, 900, 905, 2000], [44, 50, 17, 32, 9000])
     nuevos = candidatos.sin_repetir(google, otra)
     assert ((nuevos.lon + 74.6) / m).round().tolist() == [60, 905]
@@ -90,7 +90,7 @@ def test_junta_edificios_cercanos_y_descarta_los_caserios(monkeypatch):
     monkeypatch.setattr(candidatos, "GRUPO_MAXIMO", 5)
     m = 1 / 111_195
     par = [(0, 0), (30, 0)]
-    # Cada uno está cerca del siguiente, aunque los extremos estén lejos entre sí.
+    # Each one is close to the next, even if the ends are far apart.
     fila = [(5_000 + 90 * i, 0) for i in range(5)]
     seis = [(10_000 + 90 * i, 0) for i in range(6)]
     solo = [(15_000, 0)]
@@ -106,7 +106,7 @@ def test_junta_edificios_cercanos_y_descarta_los_caserios(monkeypatch):
 
 
 def test_no_da_grupos_protegidos_ni_muy_remotos():
-    # Un par en Chiribiquete, uno perdido en Guainía y otro en Guainía con más gente cerca.
+    # A pair in Chiribiquete, a lone one in Guainía and another in Guainía with more people nearby.
     pares = [(-72.8, 0.8), (-69.0, 2.5), (-68.0, 3.6)]
     lon = np.array([x + d for x, _ in pares for d in (0, 0.0002)] + [-68.0 + 0.01 * i for i in range(1, 7)])
     lat = np.array([y for _, y in pares for _ in (0, 1)] + [3.6] * 6)
@@ -132,7 +132,7 @@ def test_el_segundo_intento_del_dia_no_hace_nada(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(colombia, "leer_tabla", lambda: pytest.fail("No debía leer la tabla"))
     monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
     colombia.RESUMEN.write_text(json.dumps({"ultima_revision": {"dia": "2026-12-30"}}))
-    # Las 6:37 p. m. en Bogotá ya son casi la medianoche en UTC.
+    # 6:37 p.m. in Bogotá is almost midnight in UTC.
     colombia.diario(datetime(2026, 12, 30, 23, 37, tzinfo=timezone.utc))
     assert "ya se hizo" in capsys.readouterr().out
 
@@ -147,7 +147,7 @@ def test_repasar_no_borra_una_fecha_mas_nueva():
 
 
 def test_descarta_lo_protegido_y_lo_muy_remoto():
-    # Un par cercano, uno solo cerca de otros en Antioquia, y uno perdido en la selva de Guainía.
+    # A close pair, an isolated one near others in Antioquia, and a lone one in the forest of Guainía.
     lon = np.array([-75.5, -75.5003, -75.49, -69.0, -70.0])
     lat = np.array([6.5, 6.5, 6.5, 2.5, -2.0])
     todos = pd.DataFrame({"lon": lon, "lat": lat, "area": 40.0, "conf": 0.9})
@@ -175,7 +175,7 @@ def test_reparte_en_todo_el_departamento_y_prefiere_la_selva():
 
 @pytest.fixture()
 def pasada_falsa(tmp_path):
-    """Una pasada pequeña con casas, terrenos vacíos y una franja de nubes."""
+    """A small pass with houses, empty land and a strip of clouds."""
 
     def crear(semilla: int):
         azar = np.random.default_rng(semilla)
@@ -233,7 +233,7 @@ def test_entrena_guarda_y_revisa_un_dia(pasada_falsa, tmp_path, monkeypatch):
     assert medidas["Combinación"]["auc"] > 0.95, medidas
     conjunto.guardar()
 
-    # Al día siguiente llega una pasada nueva y se usa el modelo guardado.
+    # The next day a new pass arrives and the saved model is used.
     for nombre in ("TABLA", "RESUMEN", "REVISADAS"):
         monkeypatch.setattr(colombia, nombre, tmp_path / getattr(colombia, nombre).name)
     monkeypatch.setattr(colombia, "DATOS", tmp_path)
@@ -250,7 +250,7 @@ def test_entrena_guarda_y_revisa_un_dia(pasada_falsa, tmp_path, monkeypatch):
     al_dia = despues[despues.revisado == "2026-12-27"]
     assert len(al_dia) > 80 and (al_dia.falsos < 0.5).mean() > 0.9
     assert (al_dia.visto == "2026-12-27").mean() > 0.7
-    # Los que nadie vio se buscan en otras pasadas del año, sin tocar los demás.
+    # Those nobody saw are searched in other passes of the year, without touching the rest.
     sin_ver = despues.assign(falsos=despues.falsos.where(despues.id > 60))
     colombia.guardar(sin_ver, {"departamentos": {}}, HOY)
     colombia.completar(HOY)
@@ -279,7 +279,7 @@ def test_ampliar_conserva_la_historia():
     assert tabla.id.tolist() == [1, 2]
     assert tabla.columns.tolist() == colombia.leer_tabla().columns.tolist()
     assert tabla.muestra.tolist() == [1, 1]
-    # En un departamento con muchos edificios, los nuevos no entran a la muestra.
+    # In a department with many buildings, the new ones do not enter the sample.
     muchos = pd.concat([solos] + [solos.tail(1).assign(lon=-75.3 - 0.01 * i) for i in range(1, 700)], ignore_index=True)
     assert colombia.unir(antes, muchos).muestra.sum() == 1
     assert np.isnan(tabla.falsos[0]) and tabla.falsos[1] == 0.01

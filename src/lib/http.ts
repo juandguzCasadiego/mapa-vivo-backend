@@ -1,11 +1,11 @@
 export class UpstreamError extends Error {
   constructor(source: string, detail: string) {
-    super(`${source} no respondió: ${detail}`)
+    super(`${source} did not respond: ${detail}`)
     this.name = 'UpstreamError'
   }
 }
 
-/** La fuente rechazó la consulta por exceso de uso. */
+/** The source rejected the request for overuse. */
 export class RateLimitError extends UpstreamError {
   constructor(
     source: string,
@@ -13,11 +13,11 @@ export class RateLimitError extends UpstreamError {
   ) {
     super(source, 'HTTP 429')
     this.name = 'RateLimitError'
-    if (retryInMs > 0) this.message = `${source} está saturado. Nuevo intento en ${Math.ceil(retryInMs / 1000)} segundos.`
+    if (retryInMs > 0) this.message = `${source} is busy. Trying again in ${Math.ceil(retryInMs / 1000)} seconds.`
   }
 }
 
-/** Retry-After puede venir en segundos o como fecha. */
+/** Retry-After may come in seconds or as a date. */
 export function retryAfterMs(header: string | null, now = Date.now()): number {
   if (!header) return 0
   const seconds = Number(header)
@@ -42,6 +42,6 @@ export async function fetchJson<T>(source: string, url: string, timeoutMs?: numb
   try {
     return JSON.parse(text) as T
   } catch {
-    throw new UpstreamError(source, 'la respuesta no es JSON')
+    throw new UpstreamError(source, 'the response is not JSON')
   }
 }
