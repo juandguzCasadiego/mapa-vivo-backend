@@ -63,6 +63,23 @@ it('entrega la coca por municipio, sin ningún punto', async () => {
   expect(features.some((f) => /Tumaco/.test(f.properties.municipio))).toBe(true)
 })
 
+it('acompaña cada municipio con su historia y un rango, nunca con un punto', async () => {
+  const { municipalities, trends } = (await app.inject('/api/coca')).json() as {
+    municipalities: { features: { properties: { codigo: string; hectareas: number } }[] }
+    trends: { resumen: { modelo: string; errores: Record<string, number> }; municipios: Record<string, { serie: number[]; rango: [number, number] }> }
+  }
+  // El modelo publicado no puede ser peor que suponer que todo sigue igual.
+  const { modelo, errores } = trends.resumen
+  expect(errores[modelo]).toBeLessThanOrEqual(errores['Igual al año anterior']!)
+  for (const { properties } of municipalities.features.filter((f) => f.properties.hectareas >= 1)) {
+    const { serie, rango } = trends.municipios[properties.codigo]!
+    expect(serie).toHaveLength(24)
+    // Los dos archivos redondean por su lado.
+    expect(Math.abs(serie.at(-1)! - properties.hectareas)).toBeLessThan(0.11)
+    expect(rango[0]).toBeLessThanOrEqual(rango[1])
+  }
+})
+
 it('entrega los grupos pequeños por zona', async () => {
   const index = (await app.inject('/api/groups')).json() as { total: number; departamentos: string[]; zonas: string[] }
   expect(index.departamentos.length).toBeGreaterThanOrEqual(30)

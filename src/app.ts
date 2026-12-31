@@ -12,7 +12,7 @@ import { UpstreamError } from './lib/http.js'
 import { AbandonedError } from './lib/queue.js'
 import { latestSceneAt } from './sentinel/latest.js'
 import { AREA_DEGREES, buildingArea, isolatedBuildings } from './buildings.js'
-import { detected } from './detections.js'
+import { cocaTrends, detected } from './detections.js'
 import { groupArea, groupIndex } from './groups.js'
 import { MAX_ZOOM, MIN_ZOOM, sentinelTile } from './sentinel/tile.js'
 
@@ -93,7 +93,7 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
   app.get('/api/coca', async (_request, reply) => {
     void reply.header('cache-control', 'public, max-age=3600')
     const { summary, detections } = await detected('coca')
-    return { summary, municipalities: detections }
+    return { summary, municipalities: detections, trends: await cocaTrends() }
   })
 
   app.get('/api/groups', async (_request, reply) => {
