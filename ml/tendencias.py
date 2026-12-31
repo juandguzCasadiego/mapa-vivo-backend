@@ -1,0 +1,279 @@
+"""Tendencia de la coca por municipio, proyección del año siguiente y factores que la acompañan.
+
+    python ml/tendencias.py
+
+Trabaja solo con totales municipales publicados. No usa techos ni caseríos, y no sirve para
+señalar un lugar dentro del municipio.
+"""
+
+import json
+from collections import Counter
+
+import candidatos
+import coca
+import numpy as np
+import pandas as pd
+from scipy.spatial import cKDTree
+from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+ERRADICACION = "p72f-qcvk"
+SALIDA = coca.DATOS / "coca-tendencias.json"
+# Las dos fuentes de control existen desde este año.
+PRIMER_ANO = 2010
+# Con los primeros años se elige el modelo. Los últimos solo sirven para medirlo.
+ELEGIR, MEDIR = range(2016, 2022), range(2022, 2025)
+VECINOS = 6
+FACTORES = {
+    "nivel": "Cuánta coca había el año anterior",
+    "cambio1": "Cambio del último año",
+    "cambio3": "Cambio de los últimos tres años",
+    "maximo": "Máximo histórico del municipio",
+    "anos": "Años con coca",
+    "vecinos": "Coca en los municipios vecinos",
+    "cambio_vecinos": "Cambio en los municipios vecinos",
+    "nacional": "Cambio en todo el país",
+    "erradicado": "Hectáreas erradicadas",
+    "destruidos": "Instalaciones destruidas",
+    "mar": "Distancia al mar",
+    "frontera": "Distancia a la frontera",
+    "area": "Tamaño del municipio",
+}
+
+
+def anillos(forma: dict) -> list:
+    partes = forma["coordinates"] if forma["type"] == "MultiPolygon" else [forma["coordinates"]]
+    return [a for p in partes for a in p]
+
+
+def geografia(limites: dict) -> pd.DataFrame:
+    """Centro, área y distancias al mar y a la frontera, en kilómetros."""
+    lados: Counter = Counter()
+    for r in limites["features"]:
+        for anillo in anillos(r["geometry"]):
+            lados.update(frozenset((tuple(a), tuple(b))) for a, b in zip(anillo, anillo[1:]) if a != b)
+    # Un lado que solo tiene un municipio es borde del país: costa o frontera.
+    borde = np.array([np.mean(list(lado), axis=0) for lado, veces in lados.items() if veces == 1])
+    en_costa = np.zeros(len(borde), bool)
+    for oeste, sur, este, norte in candidatos.COSTAS:
+        en_costa |= (borde[:, 0] > oeste) & (borde[:, 0] < este) & (borde[:, 1] > sur) & (borde[:, 1] < norte)
+    en_costa |= borde[:, 0] < -80
+    filas = []
+    for r in limites["features"]:
+        mayor = np.array(max(anillos(r["geometry"]), key=len))
+        filas.append((r["properties"]["MPIO_CCNCT"], *mayor[:-1].mean(axis=0), r["properties"]["MPIO_CNMBR"], r["properties"]["DPTO_CNMBR"]))
+    tabla = pd.DataFrame(filas, columns=["codigo", "lon", "lat", "municipio", "departamento"]).set_index("codigo")
+    centros = candidatos.a_esfera(tabla.lon.to_numpy(), tabla.lat.to_numpy())
+    for nombre, cual in (("mar", en_costa), ("frontera", ~en_costa)):
+        tabla[nombre] = cKDTree(candidatos.a_esfera(*borde[cual].T)).query(centros)[0] / 1000
+    tabla["area"] = [area(r["geometry"]) for r in limites["features"]]
+    return tabla
+
+
+def area(forma: dict) -> float:
+    partes = forma["coordinates"] if forma["type"] == "MultiPolygon" else [forma["coordinates"]]
+    total = 0.0
+    for parte in partes:
+        for i, anillo in enumerate(parte):
+            p = np.array(anillo)
+            km = 111.2 * np.array([np.cos(np.radians(p[:, 1].mean())), 1])
+            x, y = ((p - p[0]) * km).T
+            total += (1 if i == 0 else -1) * abs(np.sum(x[:-1] * y[1:] - x[1:] * y[:-1])) / 2
+    return total
+
+
+def por_ano(filas: list[dict], codigos: pd.Index, anos: range) -> pd.DataFrame:
+    tabla = pd.DataFrame(filas)
+    tabla["codigo"] = tabla.cod_muni.str.zfill(5)
+    cruzada = tabla.assign(ano=tabla.ano.astype(int), total=tabla.total.astype(float)).pivot_table(
+        index="codigo", columns="ano", values="total", aggfunc="sum"
+    )
+    return cruzada.reindex(index=codigos, columns=list(anos)).fillna(0.0)
+
+
+def ejemplos(serie: pd.DataFrame, erradicado: pd.DataFrame, destruidos: pd.DataFrame, geo: pd.DataFrame) -> pd.DataFrame:
+    """Una fila por municipio y año. Todo lo que ve el modelo es de ese año o anterior."""
+    log = np.log1p(serie)
+    centros = candidatos.a_esfera(geo.lon.to_numpy(), geo.lat.to_numpy())
+    # Los municipios sin coca también cuentan como vecinos.
+    cerca = cKDTree(centros).query(centros, k=min(VECINOS + 1, len(geo)))[1][:, 1:]
+    alrededor = pd.DataFrame(np.log1p(serie.to_numpy()[cerca].mean(axis=1)), index=serie.index, columns=serie.columns)
+    nacional = np.log(serie.sum())
+    partes = []
+    for ano in range(PRIMER_ANO, serie.columns.max() + 1):
+        partes.append(
+            pd.DataFrame(
+                {
+                    "ano": ano,
+                    "nivel": log[ano],
+                    "cambio1": log[ano] - log[ano - 1],
+                    "cambio3": log[ano] - log[ano - 3],
+                    "maximo": log.loc[:, :ano].max(axis=1),
+                    "anos": (serie.loc[:, :ano] > 0).sum(axis=1),
+                    "vecinos": alrededor[ano],
+                    "cambio_vecinos": alrededor[ano] - alrededor[ano - 1],
+                    "nacional": nacional[ano] - nacional[ano - 1],
+                    "erradicado": np.log1p(erradicado[ano]),
+                    "destruidos": np.log1p(destruidos[ano]),
+                    "mar": np.log1p(geo.mar),
+                    "frontera": np.log1p(geo.frontera),
+                    "area": np.log(geo.area),
+                    "siguiente": serie[ano + 1] if ano + 1 in serie.columns else np.nan,
+                }
+            )
+        )
+    tabla = pd.concat(partes).reset_index(names="codigo")
+    # Un municipio entra cuando ya ha tenido coca.
+    return tabla[tabla.maximo > 0].reset_index(drop=True)
+
+
+def modelos() -> dict:
+    return {
+        "Regresión": lambda: make_pipeline(SimpleImputer(), StandardScaler(), Ridge(alpha=30)),
+        "Bosque aleatorio": lambda: RandomForestRegressor(400, min_samples_leaf=8, max_features=0.5, random_state=0, n_jobs=-1),
+        "Árboles potenciados": lambda: HistGradientBoostingRegressor(
+            max_iter=150, learning_rate=0.04, max_leaf_nodes=8, min_samples_leaf=25, l2_regularization=5, random_state=0
+        ),
+    }
+
+
+def entrenar(crear, datos: pd.DataFrame):
+    return crear().fit(datos[list(FACTORES)], np.log1p(datos.siguiente) - datos.nivel)
+
+
+def predecir(modelo, datos: pd.DataFrame) -> np.ndarray:
+    return np.maximum(np.expm1(datos.nivel + modelo.predict(datos[list(FACTORES)])), 0)
+
+
+def error(real: pd.Series, dicho: np.ndarray) -> float:
+    """Parte de las hectáreas que quedó mal asignada."""
+    return float(np.abs(real - dicho).sum() / real.sum())
+
+
+def validar(tabla: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """Para cada año, entrena solo con lo anterior y predice."""
+    partes, entrenados = [], {}
+    for ano in [*ELEGIR, *MEDIR]:
+        antes = tabla[tabla.ano < ano - 1]
+        prueba = tabla[tabla.ano == ano - 1].copy()
+        prueba["Igual al año anterior"] = np.expm1(prueba.nivel)
+        for nombre, crear in modelos().items():
+            entrenados[nombre, ano] = entrenar(crear, antes)
+            prueba[nombre] = predecir(entrenados[nombre, ano], prueba)
+        prueba["Combinación"] = prueba[list(modelos())].mean(axis=1)
+        partes.append(prueba.assign(objetivo=ano))
+    return pd.concat(partes, ignore_index=True), entrenados
+
+
+def peso_de_factores(pruebas: pd.DataFrame, entrenados: dict) -> list[dict]:
+    """Cuánto empeora la predicción al revolver cada factor entre municipios."""
+    azar = np.random.default_rng(0)
+    pesos = dict.fromkeys(FACTORES, 0.0)
+    casos = [(n, a) for n, a in entrenados]
+    for nombre, ano in casos:
+        datos = pruebas[pruebas.objetivo == ano]
+        real = np.log1p(datos.siguiente) - datos.nivel
+        base = np.abs(real - entrenados[nombre, ano].predict(datos[list(FACTORES)])).mean()
+        for factor in FACTORES:
+            for _ in range(5):
+                revuelto = datos[list(FACTORES)].copy()
+                revuelto[factor] = azar.permutation(revuelto[factor].to_numpy())
+                peor = np.abs(real - entrenados[nombre, ano].predict(revuelto)).mean()
+                pesos[factor] += (peor / base - 1) / 5 / len(casos)
+    orden = sorted(pesos.items(), key=lambda p: -p[1])
+    return [{"factor": FACTORES[f], "peso": round(100 * p, 1)} for f, p in orden]
+
+
+def tramo(nivel: pd.Series) -> pd.Series:
+    return pd.cut(np.expm1(nivel), [-1, 10, 100, 1000, np.inf], labels=False)
+
+
+def tendencia(valores: list[float]) -> str:
+    ahora, antes = valores[-1], float(np.mean(valores[-4:-1]))
+    if ahora < 1:
+        return "sin coca"
+    if antes < 1:
+        return "aparece"
+    cambio = ahora / antes - 1
+    return "sube" if cambio > 0.2 else "baja" if cambio < -0.2 else "estable"
+
+
+def main() -> None:
+    coca.main()
+    cultivos = coca.traer(coca.SOCRATA.format(coca.CULTIVOS), **{"$limit": "5000"})
+    ultimo = coca.ultimo_ano(cultivos)
+    assert ultimo == MEDIR[-1], "Hay un año nuevo: conviene mover ELEGIR y MEDIR"
+    geo = geografia(json.loads(coca.LIMITES.read_text()))
+    anos = range(2001, ultimo + 1)
+    largo = [{"cod_muni": f["codmpio"], "ano": a, "total": f.get(f"_{a}") or 0} for f in cultivos for a in anos]
+    serie = por_ano(largo, geo.index, anos)
+    agrupar = "cod_muni,date_extract_y(fecha_hecho) as ano,sum(cantidad) as total"
+    pedir = {"$select": agrupar, "$group": "cod_muni,ano", "$limit": "50000"}
+    destruidos = por_ano(coca.traer(coca.SOCRATA.format(coca.INFRAESTRUCTURA), **pedir), geo.index, range(PRIMER_ANO, ultimo + 1))
+    pedir["$where"] = "tipo_de_cultivo='COCA'"
+    erradicado = por_ano(coca.traer(coca.SOCRATA.format(ERRADICACION), **pedir), geo.index, range(PRIMER_ANO, ultimo + 1))
+    print("Hectáreas:", serie.sum().round().astype(int).to_dict())
+    print("Erradicadas:", erradicado.sum().round().astype(int).to_dict())
+
+    tabla = ejemplos(serie, erradicado, destruidos, geo)
+    pruebas, entrenados = validar(tabla)
+    nombres = ["Igual al año anterior", *modelos(), "Combinación"]
+    eleccion, medida = pruebas[pruebas.objetivo.isin(ELEGIR)], pruebas[pruebas.objetivo.isin(MEDIR)]
+    al_elegir = {n: error(eleccion.siguiente, eleccion[n]) for n in nombres}
+    elegido = min(al_elegir, key=al_elegir.get)
+    errores = {n: round(error(medida.siguiente, medida[n]), 3) for n in nombres}
+    acierta = {
+        n: round(float((np.sign(medida[n] - np.expm1(medida.nivel)) == np.sign(medida.siguiente - np.expm1(medida.nivel)))[medida.nivel > np.log(11)].mean()), 3)
+        for n in nombres[1:]
+    }
+    print("Al elegir:", {n: round(e, 3) for n, e in al_elegir.items()}, "->", elegido)
+    print("Al medir:", errores, "sentido del cambio:", acierta)
+    for ano in MEDIR:
+        p = medida[medida.objetivo == ano]
+        print(ano, "real", round(p.siguiente.sum()), "dicho", {n: round(p[n].sum()) for n in nombres})
+
+    # La proyección usa todo lo conocido.
+    hoy = tabla[tabla.ano == ultimo].copy()
+    conocido = tabla[tabla.ano < ultimo]
+    finales = {n: predecir(entrenar(c, conocido), hoy) for n, c in modelos().items()}
+    finales["Combinación"] = np.mean(list(finales.values()), axis=0)
+    finales["Igual al año anterior"] = np.expm1(hoy.nivel).to_numpy()
+    hoy["proyeccion"] = finales[elegido]
+    # El rango sale de los errores que de verdad tuvo el modelo en municipios parecidos.
+    residuo = np.log1p(pruebas.siguiente) - np.log1p(pruebas[elegido])
+    rangos = residuo.groupby(tramo(pruebas.nivel)).quantile([0.1, 0.9]).unstack()
+    tramos = tramo(hoy.nivel)
+    for columna, cuantil in (("bajo", 0.1), ("alto", 0.9)):
+        hoy[columna] = np.maximum(np.expm1(np.log1p(hoy.proyeccion) + tramos.map(rangos[cuantil]).astype(float)), 0)
+
+    municipios = {}
+    for f in hoy.itertuples():
+        valores = serie.loc[f.codigo].round(1).tolist()
+        if max(valores[-5:]) < 1:
+            continue
+        municipios[f.codigo] = {
+            "serie": valores,
+            "tendencia": tendencia(valores),
+            "proyeccion": round(f.proyeccion, 1),
+            "rango": [round(f.bajo, 1), round(f.alto, 1)],
+            "erradicado": round(float(erradicado.loc[f.codigo, ultimo]), 1),
+        }
+    resumen = {
+        "desde": 2001,
+        "ano": ultimo,
+        "modelo": elegido,
+        "errores": errores,
+        "sentido": acierta,
+        "medido": [MEDIR[0], MEDIR[-1]],
+        "factores": peso_de_factores(pruebas, entrenados),
+        "tendencias": Counter(m["tendencia"] for m in municipios.values()),
+    }
+    print(json.dumps(resumen, ensure_ascii=False, indent=1))
+    SALIDA.write_text(json.dumps({"resumen": resumen, "municipios": municipios}, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+
+if __name__ == "__main__":
+    main()
