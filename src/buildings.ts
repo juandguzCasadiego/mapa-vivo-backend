@@ -3,7 +3,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { setImmediate as nextTurn } from 'node:timers/promises'
 
-/** Un edificio en una lista corta, porque son miles y viajan en cada visita. */
+/** A building as a short list, because there are thousands and they travel on every visit. */
 export type BuildingRow = [
   lon: number,
   lat: number,
@@ -25,17 +25,17 @@ export interface Department {
 export interface Buildings {
   total: number
   departments: Department[]
-  /** Muestra repartida por todo el país, para ver de lejos. */
+  /** Sample spread over the whole country, for the far view. */
   sample: BuildingRow[]
-  /** Todos los edificios de cada cuadro de medio grado, ya escritos como JSON. */
+  /** Every building of each half-degree square, already written as JSON. */
   areas: Map<string, Buffer>
 }
 
 export const AREA_DEGREES = 0.5
 const COLUMNS = 'id,lon,lat,departamento,area,vecino,selva,falsos,revisado,visto,muestra,fuente'
 /**
- * Microsoft ve casas que Google no tiene, pero también confunde árboles y rocas.
- * Las suyas solo salen si el satélite muestra algo raro para un terreno vacío.
+ * Microsoft sees houses that Google lacks, but it also mistakes trees and rocks.
+ * Its houses only show if the satellite sees something unusual for empty land.
  */
 const MAX_CHANCE = 0.15
 const ROWS_PER_TURN = 2000
@@ -45,7 +45,7 @@ export function areaKey(lon: number, lat: number): string {
   return `${Math.floor(lon / AREA_DEGREES)}/${Math.floor(lat / AREA_DEGREES)}`
 }
 
-/** Los nombres de departamento no llevan comas, así que basta con separar por comas. */
+/** Department names have no commas, so splitting by commas is enough. */
 export async function indexBuildings(lines: AsyncIterable<string>): Promise<Buildings> {
   const departments: Department[] = []
   const position = new Map<string, number>()
@@ -95,7 +95,7 @@ export async function indexBuildings(lines: AsyncIterable<string>): Promise<Buil
     const list = parts.get(key)
     if (list) list.push(JSON.stringify(row))
     else parts.set(key, [JSON.stringify(row)])
-    // Son cientos de miles de filas: hay que dejar responder a los demás.
+    // There are hundreds of thousands of rows: others must get a turn to respond.
     if (total % ROWS_PER_TURN === 0) await nextTurn()
   }
   const areas = new Map<string, Buffer>()
@@ -120,13 +120,13 @@ async function readSummary(): Promise<Summary> {
 
 async function readTable(): Promise<Source> {
   const summary = await readSummary()
-  // Se abre al final: las líneas que llegan antes de recorrerlas se pierden.
+  // Opened last: lines that arrive before the loop starts are lost.
   const lines = createInterface({ input: createReadStream(file('colombia.csv')), crlfDelay: Infinity })
   const { areas, ...rest } = await indexBuildings(lines)
   return { index: { summary, ...rest }, area: (key) => Promise.resolve(areas.get(key) ?? EMPTY) }
 }
 
-/** Reparte la tabla en archivos al compilar. Leerla al arrancar toma más de 20 segundos en Render. */
+/** Splits the table into files at build time. Reading it at startup takes over 20 seconds on Render. */
 export async function prepareBuildings(): Promise<number> {
   const { areas, ...rest } = await indexBuildings(
     createInterface({ input: createReadStream(file('colombia.csv')), crlfDelay: Infinity }),
@@ -143,7 +143,7 @@ async function readPrepared(): Promise<Source | null> {
   const text = await readFile(new URL('indice.json', READY), 'utf8').catch(() => null)
   if (text === null) return null
   const { index, keys } = JSON.parse(text) as { index: BuildingIndex; keys: string[] }
-  // Si los datos cambiaron después de compilar, los archivos ya no sirven.
+  // If the data changed after the build, the files are no longer valid.
   if (index.summary.actualizado !== (await readSummary()).actualizado) return null
   const known = new Set(keys)
   return { index, area: (key) => (known.has(key) ? readFile(areaFile(key)) : Promise.resolve(EMPTY)) }
@@ -151,7 +151,7 @@ async function readPrepared(): Promise<Source | null> {
 
 let cached: Promise<Source> | null = null
 
-/** La revisión diaria publica una versión nueva, y con ella se reinicia el servidor. */
+/** The daily check publishes a new version, which restarts the server. */
 function source(): Promise<Source> {
   cached ??= readPrepared().then((ready) => ready ?? readTable())
   return cached

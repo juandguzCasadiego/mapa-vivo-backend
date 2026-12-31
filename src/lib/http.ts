@@ -5,7 +5,7 @@ export class UpstreamError extends Error {
   }
 }
 
-/** La fuente rechazó la consulta por exceso de uso. */
+/** The source rejected the request for overuse. */
 export class RateLimitError extends UpstreamError {
   constructor(
     source: string,
@@ -17,7 +17,7 @@ export class RateLimitError extends UpstreamError {
   }
 }
 
-/** Retry-After puede venir en segundos o como fecha. */
+/** Retry-After may come in seconds or as a date. */
 export function retryAfterMs(header: string | null, now = Date.now()): number {
   if (!header) return 0
   const seconds = Number(header)

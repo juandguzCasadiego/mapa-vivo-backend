@@ -4,7 +4,7 @@ import { addDecoder, BaseDecoder } from 'geotiff'
 
 const inflateAsync = promisify(inflate)
 
-/** Descomprime con zlib nativo, fuera del hilo que atiende las peticiones. */
+/** Decompresses with native zlib, off the thread that serves requests. */
 class NativeDeflate extends BaseDecoder {
   override async decodeBlock(buffer: ArrayBufferLike): Promise<ArrayBufferLike> {
     const data = await inflateAsync(new Uint8Array(buffer))
@@ -12,7 +12,7 @@ class NativeDeflate extends BaseDecoder {
   }
 }
 
-// 8 y 32946 son los códigos de Deflate en TIFF.
+// 8 and 32946 are the Deflate codes in TIFF.
 export function useNativeInflate(): void {
   addDecoder([8, 32946], async () => NativeDeflate)
 }

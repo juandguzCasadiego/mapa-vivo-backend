@@ -22,7 +22,7 @@ export class GridTooDenseError extends Error {
   }
 }
 
-/** Líneas de la cuadrícula UTM que cruzan el área, en la zona de su centro. */
+/** UTM grid lines crossing the area, in the zone of its center. */
 export function gridLines(bounds: Bounds, size: CellSize): GridLines {
   const { west, south, east, north } = bounds
   assertInRange(west, south)

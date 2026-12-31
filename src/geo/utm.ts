@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import proj4 from 'proj4'
 
-// mgrs se publica como CommonJS sin exportaciones con nombre visibles para Node.
+// mgrs is published as CommonJS without named exports visible to Node.
 const { forward: toMgrs } = createRequire(import.meta.url)('mgrs') as typeof import('mgrs')
 
 export type LonLat = [lon: number, lat: number]
@@ -11,7 +11,7 @@ export interface UtmZone {
   south: boolean
 }
 
-// UTM solo cubre este rango. Los polos usan otra proyección (UPS).
+// UTM only covers this range. The poles use another projection (UPS).
 export const MIN_LAT = -80
 export const MAX_LAT = 84
 
@@ -26,13 +26,13 @@ export function assertInRange(lon: number, lat: number): void {
   if (lat < MIN_LAT || lat >= MAX_LAT || lon < -180 || lon > 180) throw new OutOfRangeError()
 }
 
-/** Cuadrado MGRS de 100 km que contiene el punto, por ejemplo "18NWL". */
+/** 100 km MGRS square containing the point, for example "18NWL". */
 export function squareAt(lon: number, lat: number): string {
   assertInRange(lon, lat)
   return toMgrs([lon === 180 ? -180 : lon, lat], 0).padStart(5, '0')
 }
 
-/** La zona sale de MGRS para respetar las excepciones de Noruega y Svalbard. */
+/** The zone comes from MGRS to respect the exceptions of Norway and Svalbard. */
 export function zoneAt(lon: number, lat: number): UtmZone {
   return zoneOfSquare(squareAt(lon, lat))
 }

@@ -8,13 +8,13 @@ interface Satellite {
   id: string
   name: string
   maxZoom: number
-  /** Recorta el borde del disco, donde la imagen sale muy deformada. */
+  /** Trims the edge of the disk, where the image is badly distorted. */
   bounds: Bounds
   provider: Provider
   layer: string
 }
 
-/** Cada servicio publica sus horas y sus teselas a su manera. */
+/** Each service publishes its times and tiles in its own way. */
 interface Provider {
   source: string
   attribution: string
@@ -40,7 +40,7 @@ const EUMETVIEW = 'https://view.eumetsat.int/geoserver'
 const eumetsat: Provider = {
   source: 'EUMETSAT',
   attribution: 'Nubes: EUMETSAT',
-  // La dirección propia de cada capa responde unos KB. La general pesa casi 300.
+  // Each layer's own address answers a few KB. The general one weighs almost 300.
   timesUrl: (layer) => `${EUMETVIEW}/${layer.replace(':', '/')}/ows?service=WMS&version=1.3.0&request=GetCapabilities`,
   latest: defaultTime,
   tilesUrl: (layer, time) =>
@@ -101,13 +101,13 @@ export interface CloudLayer {
   attribution: string
 }
 
-/** Hora por defecto de una capa WMS, que es la última publicada. */
+/** Default time of a WMS layer, which is the last one published. */
 export function defaultTime(xml: string): string | null {
   const tag = /<Dimension\b[^>]*\bname="time"[^>]*>/.exec(xml)?.[0]
   return /\bdefault="(\d{4}-[^"]+)"/.exec(tag ?? '')?.[1] ?? null
 }
 
-/** Último instante publicado. GIBS responde periodos como "inicio/fin/PT10M". */
+/** Last published instant. GIBS answers periods such as "start/end/PT10M". */
 export function latestTime(xml: string): string | null {
   const domain = /<Domain>([^<]+)<\/Domain>/.exec(xml)?.[1]
   if (!domain) return null
@@ -142,7 +142,7 @@ async function readAll(): Promise<CloudLayer[]> {
   return layers
 }
 
-/** Capas disponibles. Si falla un satélite, los demás siguen llegando. */
+/** Available layers. If one satellite fails, the others still arrive. */
 export function cloudLayers(): Promise<CloudLayer[]> {
   if (!cached || Date.now() - cached.at > REFRESH_MS) {
     const layers = readAll()
