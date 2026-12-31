@@ -1,9 +1,9 @@
-"""Tendencia de la coca por municipio, proyección del año siguiente y factores que la acompañan.
+"""Trend of coca by municipality, forecast of the following year and factors that go with it.
 
     python ml/tendencias.py
 
-Trabaja solo con totales municipales publicados. No usa techos ni caseríos, y no sirve para
-señalar un lugar dentro del municipio.
+Works only with published municipal totals. It uses no roofs or settlements, and it cannot
+point to a place inside the municipality.
 """
 
 import json
@@ -23,9 +23,9 @@ from sklearn.preprocessing import StandardScaler
 ERRADICACION = "p72f-qcvk"
 SALIDA = coca.DATOS / "coca-tendencias.json"
 HISTORIA = coca.DATOS / "coca-historia.csv"
-# Las dos fuentes de control existen desde este año.
+# Both control sources exist since this year.
 PRIMER_ANO = 2010
-# Con los primeros años se elige el modelo. Los últimos solo sirven para medirlo.
+# The first years choose the model. The last ones only measure it.
 ELEGIR, MEDIR = range(2016, 2022), range(2022, 2025)
 VECINOS = 6
 FACTORES = {
@@ -51,12 +51,12 @@ def anillos(forma: dict) -> list:
 
 
 def geografia(limites: dict) -> pd.DataFrame:
-    """Centro, área y distancias al mar y a la frontera, en kilómetros."""
+    """Center, area and distances to the sea and to the border, in kilometers."""
     lados: Counter = Counter()
     for r in limites["features"]:
         for anillo in anillos(r["geometry"]):
             lados.update(frozenset((tuple(a), tuple(b))) for a, b in zip(anillo, anillo[1:]) if a != b)
-    # Un lado que solo tiene un municipio es borde del país: costa o frontera.
+    # A side that belongs to a single municipality is the edge of the country: coast or border.
     borde = np.array([np.mean(list(lado), axis=0) for lado, veces in lados.items() if veces == 1])
     en_costa = np.zeros(len(borde), bool)
     for oeste, sur, este, norte in candidatos.COSTAS:
@@ -96,10 +96,10 @@ def por_ano(filas: list[dict], codigos: pd.Index, anos: range) -> pd.DataFrame:
 
 
 def guardar_historia(serie: pd.DataFrame, erradicado: pd.DataFrame, destruidos: pd.DataFrame) -> None:
-    """Las tres series en una tabla, para repetir el análisis sin volver a descargar."""
+    """The three series in one table, to repeat the analysis without downloading again."""
     partes = {"hectareas": serie.round(2), "erradicado": erradicado.round(2), "destruidos": destruidos}
     tabla = pd.DataFrame({n: t.rename_axis(columns="ano").stack() for n, t in partes.items()})
-    # Los municipios que nunca tuvieron nada sobran: su ausencia vale cero.
+    # Municipalities that never had anything are left out: their absence means zero.
     activos = tabla.fillna(0).groupby(level=0).sum().sum(axis=1) > 0
     tabla[tabla.index.get_level_values(0).isin(activos.index[activos])].rename_axis(["codigo", "ano"]).to_csv(HISTORIA)
 
@@ -111,10 +111,10 @@ def leer_historia(codigos: pd.Index) -> tuple[pd.DataFrame, pd.DataFrame, pd.Dat
 
 
 def ejemplos(serie: pd.DataFrame, erradicado: pd.DataFrame, destruidos: pd.DataFrame, geo: pd.DataFrame) -> pd.DataFrame:
-    """Una fila por municipio y año. Todo lo que ve el modelo es de ese año o anterior."""
+    """One row per municipality and year. Everything the model sees is from that year or earlier."""
     log = np.log1p(serie)
     centros = candidatos.a_esfera(geo.lon.to_numpy(), geo.lat.to_numpy())
-    # Los municipios sin coca también cuentan como vecinos.
+    # Municipalities without coca also count as neighbors.
     cerca = cKDTree(centros).query(centros, k=min(VECINOS + 1, len(geo)))[1][:, 1:]
     alrededor = pd.DataFrame(np.log1p(serie.to_numpy()[cerca].mean(axis=1)), index=serie.index, columns=serie.columns)
     nacional = np.log(serie.sum())
@@ -142,7 +142,7 @@ def ejemplos(serie: pd.DataFrame, erradicado: pd.DataFrame, destruidos: pd.DataF
             )
         )
     tabla = pd.concat(partes).reset_index(names="codigo")
-    # Un municipio entra cuando ya ha tenido coca.
+    # A municipality enters once it has had coca.
     return tabla[tabla.maximo > 0].reset_index(drop=True)
 
 
@@ -165,12 +165,12 @@ def predecir(modelo, datos: pd.DataFrame) -> np.ndarray:
 
 
 def error(real: pd.Series, dicho: np.ndarray) -> float:
-    """Parte de las hectáreas que quedó mal asignada."""
+    """Share of the hectares that was misplaced."""
     return float(np.abs(real - dicho).sum() / real.sum())
 
 
 def validar(tabla: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
-    """Para cada año, entrena solo con lo anterior y predice."""
+    """For each year, trains only on what came before and predicts."""
     partes, entrenados = [], {}
     for ano in [*ELEGIR, *MEDIR]:
         antes = tabla[tabla.ano < ano - 1]
@@ -185,7 +185,7 @@ def validar(tabla: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 
 
 def peso_de_factores(pruebas: pd.DataFrame, entrenados: dict) -> list[dict]:
-    """Cuánto empeora la predicción al revolver cada factor entre municipios."""
+    """How much worse the prediction gets when each factor is shuffled among municipalities."""
     azar = np.random.default_rng(0)
     pesos = dict.fromkeys(FACTORES, 0.0)
     casos = [(n, a) for n, a in entrenados]
@@ -221,7 +221,7 @@ def main() -> None:
     coca.main()
     cultivos = coca.traer(coca.SOCRATA.format(coca.CULTIVOS), **{"$limit": "5000"})
     ultimo = coca.ultimo_ano(cultivos)
-    assert ultimo == MEDIR[-1], "Hay un año nuevo: conviene mover ELEGIR y MEDIR"
+    assert ultimo == MEDIR[-1], "There is a new year: ELEGIR and MEDIR should move"
     geo = geografia(json.loads(coca.LIMITES.read_text()))
     anos = range(2001, ultimo + 1)
     largo = [{"cod_muni": f["codmpio"], "ano": a, "total": f.get(f"_{a}") or 0} for f in cultivos for a in anos]
@@ -231,8 +231,8 @@ def main() -> None:
     destruidos = por_ano(coca.traer(coca.SOCRATA.format(coca.INFRAESTRUCTURA), **pedir), geo.index, range(PRIMER_ANO, ultimo + 1))
     pedir["$where"] = "tipo_de_cultivo='COCA'"
     erradicado = por_ano(coca.traer(coca.SOCRATA.format(ERRADICACION), **pedir), geo.index, range(PRIMER_ANO, ultimo + 1))
-    print("Hectáreas:", serie.sum().round().astype(int).to_dict())
-    print("Erradicadas:", erradicado.sum().round().astype(int).to_dict())
+    print("Hectares:", serie.sum().round().astype(int).to_dict())
+    print("Eradicated:", erradicado.sum().round().astype(int).to_dict())
 
     guardar_historia(serie, erradicado, destruidos)
     tabla = ejemplos(serie, erradicado, destruidos, geo)
@@ -246,20 +246,20 @@ def main() -> None:
         n: round(float((np.sign(medida[n] - np.expm1(medida.nivel)) == np.sign(medida.siguiente - np.expm1(medida.nivel)))[medida.nivel > np.log(11)].mean()), 3)
         for n in nombres[1:]
     }
-    print("Al elegir:", {n: round(e, 3) for n, e in al_elegir.items()}, "->", elegido)
-    print("Al medir:", errores, "sentido del cambio:", acierta)
+    print("When choosing:", {n: round(e, 3) for n, e in al_elegir.items()}, "->", elegido)
+    print("When measuring:", errores, "direction of change:", acierta)
     for ano in MEDIR:
         p = medida[medida.objetivo == ano]
         print(ano, "real", round(p.siguiente.sum()), "dicho", {n: round(p[n].sum()) for n in nombres})
 
-    # La proyección usa todo lo conocido.
+    # The forecast uses everything known.
     hoy = tabla[tabla.ano == ultimo].copy()
     conocido = tabla[tabla.ano < ultimo]
     finales = {n: predecir(entrenar(c, conocido), hoy) for n, c in modelos().items()}
     finales["Average of the models"] = np.mean(list(finales.values()), axis=0)
     finales["Same as last year"] = np.expm1(hoy.nivel).to_numpy()
     hoy["proyeccion"] = finales[elegido]
-    # El rango sale de los errores que de verdad tuvo el modelo en municipios parecidos.
+    # The range comes from the errors the model really had in similar municipalities.
     residuo = np.log1p(pruebas.siguiente) - np.log1p(pruebas[elegido])
     rangos = residuo.groupby(tramo(pruebas.nivel)).quantile([0.1, 0.9]).unstack()
     tramos = tramo(hoy.nivel)

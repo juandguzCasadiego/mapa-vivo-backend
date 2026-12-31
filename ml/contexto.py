@@ -1,8 +1,8 @@
-"""Contexto social y económico de cada municipio, con datos abiertos.
+"""Social and economic context of each municipality, from open data.
 
     python ml/contexto.py
 
-Deja una fila por municipio y año en data/contexto-municipios.csv. Todo es del municipio entero.
+Leaves one row per municipality and year in data/contexto-municipios.csv. Everything is about the whole municipality.
 """
 
 import json
@@ -24,19 +24,19 @@ PASO_VIA_GRADOS = 0.02
 def consultar(fuente: str, **parametros: str) -> pd.DataFrame:
     pedir = {f"${clave}": valor for clave, valor in parametros.items()} | {"$limit": "100000"}
     filas = coca.traer(coca.SOCRATA.format(fuente), **pedir)
-    assert 0 < len(filas) < 100_000, f"{fuente} vino vacía o cortada"
+    assert 0 < len(filas) < 100_000, f"{fuente} came back empty or cut off"
     return pd.DataFrame(filas)
 
 
 def pobreza(filas: pd.DataFrame) -> pd.Series:
-    """Parte de la gente encuestada por el Sisbén IV que está en el grupo A, pobreza extrema."""
+    """Share of the people surveyed by Sisbén IV who are in group A, extreme poverty."""
     filas = filas.assign(codigo=filas.cod_mpio.str.zfill(5), personas=filas.personas.astype(float))
     total = filas.groupby("codigo").personas.sum()
     return (filas[filas.grupo == "A"].groupby("codigo").personas.sum().reindex(total.index, fill_value=0) / total).rename("pobreza")
 
 
 def puntos_de_vias(vias: list[dict]) -> np.ndarray:
-    """Puntos cada 2 km, más o menos, sobre la red vial nacional."""
+    """Points about every 2 km along the national road network."""
     puntos = []
     for via in vias:
         for linea in (via.get("multiline") or {}).get("coordinates", []):
@@ -53,7 +53,7 @@ def distancia_a_via(geo: pd.DataFrame, puntos: np.ndarray) -> pd.Series:
 
 
 def entero(texto: str | float) -> float:
-    """Lee un conteo de personas. En 2021 la fuente escribe 7.740 como 7.74, sin el cero final."""
+    """Reads a count of people. In 2021 the source writes 7.740 as 7.74, without the last zero."""
     partes = str(texto).replace(",", ".").split(".")
     if not partes[0].isdigit():
         return np.nan
@@ -63,13 +63,13 @@ def entero(texto: str | float) -> float:
 
 
 def sin_miles_perdidos(menores: pd.Series) -> pd.Series:
-    """Un 2.000 que la fuente dejó en 2 se nota porque el municipio tiene cien veces más los otros años."""
+    """A 2.000 left as 2 by the source shows up because the municipality has a hundred times more in other years."""
     normal = menores.groupby(level="codigo").transform("median")
     return menores.where(~(menores < normal / 100), menores * 1000)
 
 
 def larga(filas: pd.DataFrame, codigo: str, valor: str, nombre: str) -> pd.Series:
-    """Serie por municipio y año."""
+    """Series by municipality and year."""
     limpia = pd.DataFrame(
         {
             "codigo": filas[codigo].astype(str).str.split(".").str[0].str.zfill(5),
@@ -114,7 +114,7 @@ def main() -> None:
     ).reindex(geo.index)
     tabla = tabla.join(fijos, on="codigo")
 
-    print("Municipios con dato:", tabla.groupby("ano").count().to_string(), sep="\n")
+    print("Municipalities with data:", tabla.groupby("ano").count().to_string(), sep="\n")
     print(tabla.describe().round(2).to_string())
     assert tabla.pobreza.notna().mean() > 0.95 and tabla.via.notna().all()
     assert tabla.cultivos.xs(2023, level="ano").notna().mean() > 0.9

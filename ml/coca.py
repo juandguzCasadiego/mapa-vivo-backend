@@ -1,8 +1,8 @@
-"""Coca e infraestructura destruida por municipio, con datos oficiales.
+"""Coca and destroyed infrastructure by municipality, from official data.
 
     python ml/coca.py
 
-El dato vale para el municipio entero. No dice nada de una vereda, una finca ni una casa.
+The data is about the whole municipality. It says nothing about a village, a farm or a house.
 """
 
 import json
@@ -14,7 +14,7 @@ import requests
 DATOS = Path(__file__).parent.parent / "data"
 SOCRATA = "https://www.datos.gov.co/resource/{}.json"
 CULTIVOS, INFRAESTRUCTURA = "acs4-3wgp", "s29y-2xjd"
-# Límites de geoBoundaries (CC BY 4.0) simplificados, con los códigos del DANE.
+# Simplified geoBoundaries boundaries (CC BY 4.0), with DANE codes.
 LIMITES = Path(__file__).parent / "insumos" / "municipios.geojson"
 MENORES = {"de", "del", "la", "las", "los", "el", "y"}
 
@@ -40,7 +40,7 @@ def redondear(coordenadas: list) -> list:
     if isinstance(coordenadas[0][0], (int, float)):
         puntos = [redondear(p) for p in coordenadas]
         return [p for i, p in enumerate(puntos) if i == 0 or p != puntos[i - 1]]
-    # Al redondear, una isla diminuta puede quedar sin área.
+    # After rounding, a tiny island may be left without area.
     return [r for r in map(redondear, coordenadas) if r and (isinstance(r[0][0], list) or len(r) >= 4)]
 
 
@@ -84,8 +84,8 @@ def main() -> None:
     rasgos, sin_mapa = unir(cultivos, destruida, json.loads(LIMITES.read_text()), ano)
     total = sum(float(f.get(f"_{ano}") or 0) for f in cultivos)
     en_mapa = sum(r["properties"]["hectareas"] for r in rasgos)
-    print(f"{ano}: {total:.0f} ha en la fuente, {en_mapa:.0f} en el mapa, sin límite: {sin_mapa}")
-    assert en_mapa >= 0.99 * total, "Faltan municipios en el mapa"
+    print(f"{ano}: {total:.0f} ha in the source, {en_mapa:.0f} on the map, without boundary: {sin_mapa}")
+    assert en_mapa >= 0.99 * total, "Municipalities are missing from the map"
     resumen = {
         "ano": ano,
         "hectareas": round(total),

@@ -30,7 +30,7 @@ def test_une_los_datos_con_el_mapa():
         {"codigo": "05003", "municipio": "Tibú", "departamento": "Valle del Cauca", "hectareas": 0, "antes": 0, "destruidos": 4},
     ]
     assert sin_mapa == ["99999"]
-    # La isla que se vuelve un punto desaparece.
+    # The island that becomes a point disappears.
     assert len(rasgos[0]["geometry"]["coordinates"]) == 1
 
 
@@ -47,7 +47,7 @@ def contiene(forma, x, y):
 def test_los_limites_estan_completos():
     limites = {r["properties"]["MPIO_CCNCT"]: r["geometry"] for r in json.loads(coca.LIMITES.read_text())["features"]}
     assert len(limites) == 1122
-    # Pueblos y puntos rurales, para notar si a un municipio le falta una parte.
+    # Towns and rural points, to notice if part of a municipality is missing.
     lugares = {"52835": [(-78.60, 1.45), (-78.90, 1.60)], "54810": [(-72.735, 8.64)], "19256": [(-76.81, 2.45)],
                "86568": [(-76.497, 0.505)], "50711": [(-73.76, 3.12)], "91001": [(-69.94, -4.21)], "11001": [(-74.08, 4.61)]}
     for codigo, puntos in lugares.items():

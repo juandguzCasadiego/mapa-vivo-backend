@@ -1,10 +1,10 @@
-"""Qué distingue a los municipios con coca, y si ese contexto ayuda a proyectarla.
+"""What sets municipalities with coca apart, and whether that context helps to forecast it.
 
     python ml/causas.py
 
-Son dos preguntas distintas. La primera compara municipios en 2024. La segunda proyecta el año
-siguiente usando solo lo que ya se sabía. Ninguna prueba causas, solo asociaciones, y ninguna
-sirve para señalar un lugar dentro de un municipio.
+These are two different questions. The first compares municipalities in 2024. The second forecasts the
+following year using only what was already known. Neither proves causes, only associations, and neither
+can point to a place inside a municipality.
 """
 
 import json
@@ -39,7 +39,7 @@ FACTORES = {
     "cultivos": "Legal crops per km²",
     "cafe_cacao": "Coffee and cocoa per km²",
 }
-# La pobreza del Sisbén es de 2022: usarla para proyectar años anteriores sería mirar el futuro.
+# Sisbén poverty is from 2022: using it to forecast earlier years would be looking into the future.
 PARA_PROYECTAR = ["via", "media", "densidad", "homicidios", "cultivos", "cafe_cacao"]
 
 
@@ -48,14 +48,14 @@ def leer_contexto() -> pd.DataFrame:
     tabla = crudo[["mar", "frontera", "via", "area", "pobreza", "media"]].copy()
     tabla["densidad"] = crudo.menores / crudo.area
     tabla["homicidios"] = 1000 * crudo.homicidios / crudo.menores
-    # Sin reporte de café ni cacao se toma como cero, siempre que el municipio reporte algún cultivo.
+    # No report of coffee or cocoa counts as zero, as long as the municipality reports some crop.
     tabla["cultivos"] = crudo.cultivos / crudo.area
     tabla["cafe_cacao"] = crudo.cafe_cacao.fillna(crudo.cultivos * 0) / crudo.area
     return tabla
 
 
 def corte(serie: pd.DataFrame, datos: pd.DataFrame, departamento: pd.Series, ano: int) -> pd.DataFrame:
-    """Una fila por municipio, con el promedio de los últimos tres años."""
+    """One row per municipality, with the average of the last three years."""
     reciente = datos[datos.index.get_level_values("ano").isin(range(ano - 2, ano + 1))]
     tabla = reciente.groupby(level="codigo").mean()
     tabla["hectareas"] = serie[ano]
@@ -77,7 +77,7 @@ def clasificadores() -> dict:
 
 
 def sin_factor(tabla: pd.DataFrame, factor: str, nombre: str, partes: int = 8) -> float:
-    """Qué tan bien distingue el modelo si no conoce un factor."""
+    """How well the model tells them apart without knowing one factor."""
     x, y = columnas(tabla).drop(columns=factor), tabla.con_coca.to_numpy()
     dicho = np.zeros(len(tabla))
     for entreno, prueba in GroupKFold(partes).split(x, y, tabla.departamento):
@@ -86,12 +86,12 @@ def sin_factor(tabla: pd.DataFrame, factor: str, nombre: str, partes: int = 8) -
 
 
 def columnas(tabla: pd.DataFrame) -> pd.DataFrame:
-    """Los factores en escala logarítmica, menos los que ya son porcentajes."""
+    """The factors on a logarithmic scale, except those that are already percentages."""
     return tabla[list(FACTORES)].transform(lambda c: c if c.name in ("pobreza", "media") else np.log1p(c))
 
 
 def distinguir(tabla: pd.DataFrame, partes: int = 8, vueltas: int = 10) -> dict:
-    """Predice departamentos que el modelo no ha visto, para que no copie de los vecinos."""
+    """Predicts departments the model has not seen, so it cannot copy from the neighbors."""
     x, y = columnas(tabla), tabla.con_coca.to_numpy()
     dicho = {n: np.zeros(len(tabla)) for n in clasificadores()}
     azar = np.random.default_rng(0)
@@ -127,7 +127,7 @@ def distinguir(tabla: pd.DataFrame, partes: int = 8, vueltas: int = 10) -> dict:
 
 
 def comparar(tabla: pd.DataFrame) -> list[dict]:
-    """El municipio típico con coca y sin coca."""
+    """The typical municipality with and without coca."""
     medianas = tabla.groupby("con_coca")[list(FACTORES)].median()
     return [{"factor": n, "clave": f, "con_coca": round(float(medianas.loc[True, f]), 3), "sin_coca": round(float(medianas.loc[False, f]), 3)} for f, n in FACTORES.items()]
 
@@ -146,7 +146,7 @@ def asociaciones(tabla: pd.DataFrame, codigos: set[str]) -> dict:
 
 
 def proyectar(historia: tuple, datos: pd.DataFrame, geo: pd.DataFrame) -> dict:
-    """Repite la validación de tendencias.py con y sin el contexto del mismo año."""
+    """Repeats the validation of tendencias.py with and without the context of the same year."""
     base = tendencias.ejemplos(*historia, geo)
     extra = datos[PARA_PROYECTAR].transform(lambda c: c if c.name == "media" else np.log1p(c)).add_prefix("ctx_")
     tabla = base.join(extra, on=["codigo", "ano"])
@@ -178,7 +178,7 @@ def main() -> dict:
     ficha = {"ano": ano, "minimo_ha": CON_COCA_HA, **asociaciones(tabla, en_el_mapa)}
     ASOCIACIONES.write_text(json.dumps(ficha, separators=(",", ":")) + "\n")
     distintos = distinguir(tabla)
-    # La violencia puede ser consecuencia de la coca y no causa, así que se prueba también sin ella.
+    # Violence may be a consequence of coca and not a cause, so it is also tested without it.
     distintos["auc_sin_homicidios"] = sin_factor(tabla, "homicidios", distintos["modelo"])
     resultado = {
         "ano": ano,

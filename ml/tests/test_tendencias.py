@@ -17,7 +17,7 @@ def geo():
 
 
 def test_mide_las_distancias(geo):
-    # Tumaco da al mar, Leticia a la frontera, y Bogotá está lejos de los dos.
+    # Tumaco faces the sea, Leticia the border, and Bogotá is far from both.
     assert geo.mar["52835"] < 45 and geo.frontera["91001"] < 45
     assert geo.mar["91001"] > 700 and geo.mar["11001"] > 250 and geo.frontera["11001"] > 250
     assert geo.frontera["54810"] < 40
