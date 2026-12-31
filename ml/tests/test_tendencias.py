@@ -37,6 +37,17 @@ def test_no_mira_el_futuro(geo):
     assert a[a.ano == 2024].siguiente.isna().all()
 
 
+def test_la_historia_se_lee_igual_que_se_guarda(tmp_path, monkeypatch, geo):
+    monkeypatch.setattr(t, "HISTORIA", tmp_path / "historia.csv")
+    serie = pd.DataFrame(0.0, index=geo.index, columns=list(range(2001, 2025)))
+    control = pd.DataFrame(0.0, index=geo.index, columns=list(range(2010, 2025)))
+    serie.loc["52835", 2005], control.loc["54810", 2012] = 7.5, 3
+    t.guardar_historia(serie, control, control)
+    vuelta = t.leer_historia(geo.index)
+    assert vuelta[0].to_numpy().tolist() == serie.to_numpy().tolist()
+    assert vuelta[1].shape == control.shape and vuelta[2].loc["54810", 2012] == 3
+
+
 def test_describe_la_tendencia():
     assert t.tendencia([0, 0, 0, 50]) == "aparece"
     assert t.tendencia([100, 100, 100, 130]) == "sube"

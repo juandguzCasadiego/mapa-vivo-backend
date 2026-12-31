@@ -98,6 +98,13 @@ Los límites departamentales recortan la costa. `ml/candidatos.py` completa el l
 
 `python ml/tendencias.py` corre después: junta la serie desde 2001 con la erradicación, la infraestructura destruida, los vecinos y la geografía de cada municipio, y prueba tres modelos con años que no han visto. Entre 2022 y 2024 ninguno le ganó a suponer que el año siguiente será igual (14 % de error contra 19 % del mejor), así que el mapa usa esa regla con el rango de sus errores reales. Los factores acompañan los cambios, no prueban causas.
 
+`python ml/contexto.py` (en Actions: Entrenar > `contexto`) reúne por municipio la pobreza extrema, la distancia a la red vial nacional, los cultivos legales, la educación media y los homicidios. `python ml/causas.py` los compara con la coca:
+
+- **No mejoran la proyección.** Con ellos el mejor modelo se equivoca en 19,4 % de las hectáreas y sin ellos en 18,8 %. Suponer que todo sigue igual se equivoca en 14,2 %.
+- **Sí distinguen a los municipios con coca.** El modelo tiene un AUC de 0,91 en departamentos que no ha visto. Lo que más pesa es la distancia a una vía nacional, el tamaño del municipio y los homicidios.
+
+Son asociaciones, no causas. El análisis completo, con sus límites, está en [`cuadernos/coca_por_municipio.ipynb`](cuadernos/coca_por_municipio.ipynb) y las imágenes en `docs/coca`. El cuaderno se arma con `python ml/armar_cuaderno.py`, después de instalar `ml/requirements-cuaderno.txt`.
+
 El dato describe el municipio entero. No se cruza con los techos: tener una casa en un municipio con coca no dice nada de quien vive ahí.
 
 ## Organización
