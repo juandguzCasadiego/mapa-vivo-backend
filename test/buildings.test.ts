@@ -29,5 +29,5 @@ it('reparte los edificios por zona y separa la muestra', async () => {
 })
 
 it('avisa si cambian las columnas', async () => {
-  await expect(indexBuildings(Readable.from(['a,b', '1,2']))).rejects.toThrow('Columnas inesperadas')
+  await expect(indexBuildings(Readable.from(['a,b', '1,2']))).rejects.toThrow('Unexpected columns')
 })

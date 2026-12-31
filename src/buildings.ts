@@ -56,7 +56,7 @@ export async function indexBuildings(lines: AsyncIterable<string>): Promise<Buil
   let hidden = 0
   for await (const line of lines) {
     if (total++ < 0) {
-      if (line !== COLUMNS) throw new Error(`Columnas inesperadas en colombia.csv: ${line}`)
+      if (line !== COLUMNS) throw new Error(`Unexpected columns in colombia.csv: ${line}`)
       continue
     }
     if (line === '') continue

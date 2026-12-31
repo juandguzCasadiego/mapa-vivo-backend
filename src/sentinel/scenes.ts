@@ -4,7 +4,7 @@ import { fetchJson, fetchText } from '../lib/http.js'
 
 const BUCKET = 'https://sentinel-cogs.s3.us-west-2.amazonaws.com'
 const CATALOG = 'https://earth-search.aws.element84.com/v1/search'
-const SOURCE = 'El archivo de Sentinel-2'
+const SOURCE = 'The Sentinel-2 archive'
 const MONTHS_BACK = 6
 const MONTHS_PER_STEP = 2
 const ENOUGH_SCENES = 10
@@ -92,7 +92,7 @@ export function searchUrl(square: string, maxCloudCover: number, now: Date): str
 /** Una sola consulta de pocos KB. Recorrer el archivo exige unas veinte. */
 async function searchCatalog(square: string, maxCloudCover: number): Promise<Scene[]> {
   const url = searchUrl(square, maxCloudCover, new Date())
-  const { features } = await fetchJson<{ features: StacItem[] }>('El catálogo de Sentinel-2', url, 8_000)
+  const { features } = await fetchJson<{ features: StacItem[] }>('The Sentinel-2 catalog', url, 8_000)
   return features.flatMap((item) => {
     const prefix = scenePrefix(item.id)
     return prefix ? [toScene(item.id, prefix, item)] : []

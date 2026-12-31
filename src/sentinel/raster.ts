@@ -52,7 +52,7 @@ export function openRaster(url: string): Promise<Raster> {
   if (!found) {
     found = open(url).catch((error: unknown) => {
       cache.delete(url)
-      throw new UpstreamError('La imagen de Sentinel-2', String(error))
+      throw new UpstreamError('The Sentinel-2 image', String(error))
     })
     cache.set(url, found)
   }

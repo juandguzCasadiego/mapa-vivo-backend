@@ -75,7 +75,7 @@ export const SATELLITES: Satellite[] = [
   },
   {
     id: 'meteosat-indico',
-    name: 'Meteosat-Índico',
+    name: 'Meteosat Indian Ocean',
     provider: eumetsat,
     layer: 'msg_iodc:ir108',
     maxZoom: 6,
@@ -121,7 +121,7 @@ export function latestTime(xml: string): string | null {
 async function readLayer({ id, name, provider, layer, maxZoom, bounds }: Satellite): Promise<CloudLayer> {
   const since = new Date(Date.now() - 24 * 3_600_000).toISOString().slice(0, 19) + 'Z'
   const capturedAt = provider.latest(await fetchText(provider.source, provider.timesUrl(layer, since)))
-  if (!capturedAt) throw new UpstreamError(provider.source, `${name} no tiene imágenes de las últimas 24 horas`)
+  if (!capturedAt) throw new UpstreamError(provider.source, `${name} has no images from the last 24 hours`)
   return {
     id,
     name,

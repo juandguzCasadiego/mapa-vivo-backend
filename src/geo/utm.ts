@@ -17,7 +17,7 @@ export const MAX_LAT = 84
 
 export class OutOfRangeError extends Error {
   constructor() {
-    super(`La cuadrícula cubre latitudes entre ${MIN_LAT} y ${MAX_LAT}`)
+    super(`The grid covers latitudes between ${MIN_LAT} and ${MAX_LAT}`)
     this.name = 'OutOfRangeError'
   }
 }

@@ -65,5 +65,5 @@ it('elige la pasada más nueva que está despejada en la zona', async () => {
 
 it('no dibuja lo que nadie espera', async () => {
   const { sentinelTile } = await import('../src/sentinel/tile.js')
-  await expect(sentinelTile(z, x + 1, y, 40, () => false)).rejects.toThrow('nadie espera')
+  await expect(sentinelTile(z, x + 1, y, 40, () => false)).rejects.toThrow('Nobody is waiting')
 })

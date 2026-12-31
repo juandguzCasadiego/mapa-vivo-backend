@@ -6,7 +6,7 @@ interface Job {
 
 export class AbandonedError extends Error {
   constructor() {
-    super('Ya nadie espera esta imagen')
+    super('Nobody is waiting for this image anymore')
     this.name = 'AbandonedError'
   }
 }

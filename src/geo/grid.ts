@@ -17,7 +17,7 @@ const MAX_LINES = 600
 
 export class GridTooDenseError extends Error {
   constructor() {
-    super('El área es muy grande para dibujar la cuadrícula. Acerca el mapa.')
+    super('The area is too large to draw the grid. Zoom in.')
     this.name = 'GridTooDenseError'
   }
 }

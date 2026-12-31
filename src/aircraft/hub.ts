@@ -64,7 +64,7 @@ export class AircraftHub {
     let channel = this.channels.get(zone.key)
     if (!channel) {
       if (this.channels.size >= MAX_ZONES) {
-        send({ type: 'error', message: 'Hay demasiadas zonas activas. Intenta de nuevo en un momento.' })
+        send({ type: 'error', message: 'Too many active areas. Try again in a moment.' })
         return () => {}
       }
       channel = { zone, listeners: new Set(), timer: null, batch: null, error: null }
