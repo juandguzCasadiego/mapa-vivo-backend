@@ -23,7 +23,10 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 SALIDA = coca.DATOS / "coca-causas.json"
+ASOCIACIONES = coca.DATOS / "coca-asociaciones.json"
 CON_COCA_HA = 5
+# What the map card shows, from the heaviest factor in the model to the lightest.
+EN_LA_FICHA = ["via", "area", "homicidios", "mar", "cultivos", "pobreza"]
 FACTORES = {
     "mar": "Distancia al mar",
     "frontera": "Distancia a la frontera",
@@ -129,6 +132,19 @@ def comparar(tabla: pd.DataFrame) -> list[dict]:
     return [{"factor": n, "clave": f, "con_coca": round(float(medianas.loc[True, f]), 3), "sin_coca": round(float(medianas.loc[False, f]), 3)} for f, n in FACTORES.items()]
 
 
+def asociaciones(tabla: pd.DataFrame, codigos: set[str]) -> dict:
+    """The values of each municipality next to the typical ones with and without coca."""
+    medianas = tabla.groupby("con_coca")[EN_LA_FICHA].median()
+    elegidos = tabla.loc[tabla.index.isin(codigos), EN_LA_FICHA]
+    return {
+        "factores": [
+            {"clave": f, "con_coca": round(float(medianas.loc[True, f]), 3), "sin_coca": round(float(medianas.loc[False, f]), 3)}
+            for f in EN_LA_FICHA
+        ],
+        "municipios": {c: [None if pd.isna(v) else round(float(v), 3) for v in fila] for c, fila in zip(elegidos.index, elegidos.to_numpy())},
+    }
+
+
 def proyectar(historia: tuple, datos: pd.DataFrame, geo: pd.DataFrame) -> dict:
     """Repite la validación de tendencias.py con y sin el contexto del mismo año."""
     base = tendencias.ejemplos(*historia, geo)
@@ -158,6 +174,9 @@ def main() -> dict:
     ano = int(historia[0].columns.max())
     datos = leer_contexto()
     tabla = corte(historia[0], datos, geo.departamento, ano)
+    en_el_mapa = {r["properties"]["codigo"] for r in json.loads((coca.DATOS / "coca.geojson").read_text())["features"]}
+    ficha = {"ano": ano, "minimo_ha": CON_COCA_HA, **asociaciones(tabla, en_el_mapa)}
+    ASOCIACIONES.write_text(json.dumps(ficha, separators=(",", ":")) + "\n")
     distintos = distinguir(tabla)
     # La violencia puede ser consecuencia de la coca y no causa, así que se prueba también sin ella.
     distintos["auc_sin_homicidios"] = sin_factor(tabla, "homicidios", distintos["modelo"])

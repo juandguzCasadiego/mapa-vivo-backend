@@ -41,3 +41,12 @@ def test_encuentra_el_factor_que_de_verdad_importa():
 
 def test_la_pobreza_de_2022_no_entra_a_la_proyeccion():
     assert "pobreza" not in c.PARA_PROYECTAR
+
+
+def test_associations_match_the_comparison(real):
+    geo, historia, datos = real
+    tabla = c.corte(historia[0], datos, geo.departamento, 2024)
+    dicho = c.asociaciones(tabla, {"54810"})
+    tipico = {f["clave"]: (f["con_coca"], f["sin_coca"]) for f in c.comparar(tabla)}
+    assert {f["clave"]: (f["con_coca"], f["sin_coca"]) for f in dicho["factores"]} == {k: tipico[k] for k in c.EN_LA_FICHA}
+    assert list(dicho["municipios"]) == ["54810"] and len(dicho["municipios"]["54810"]) == len(c.EN_LA_FICHA)
