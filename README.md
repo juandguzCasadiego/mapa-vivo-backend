@@ -96,6 +96,8 @@ Los límites departamentales recortan la costa. `ml/candidatos.py` completa el l
 
 `python ml/coca.py` (en Actions: Entrenar > `coca`) junta dos fuentes abiertas de datos.gov.co: las hectáreas de coca que mide el SIMCI para el Ministerio de Justicia y la infraestructura de producción destruida que reporta el Ministerio de Defensa. `GET /api/coca` las entrega por municipio.
 
+`python ml/tendencias.py` corre después: junta la serie desde 2001 con la erradicación, la infraestructura destruida, los vecinos y la geografía de cada municipio, y prueba tres modelos con años que no han visto. Entre 2022 y 2024 ninguno le ganó a suponer que el año siguiente será igual (14 % de error contra 19 % del mejor), así que el mapa usa esa regla con el rango de sus errores reales. Los factores acompañan los cambios, no prueban causas.
+
 El dato describe el municipio entero. No se cruza con los techos: tener una casa en un municipio con coca no dice nada de quien vive ahí.
 
 ## Organización

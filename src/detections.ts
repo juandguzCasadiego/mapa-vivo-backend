@@ -20,6 +20,14 @@ async function read(name: string): Promise<Detections> {
   return { summary: JSON.parse(summary) as unknown, detections: JSON.parse(detections) as Collection }
 }
 
+let trends: Promise<unknown> | null = null
+
+/** Serie, tendencia y rango probable de cada municipio con coca, por código del DANE. */
+export function cocaTrends(): Promise<unknown> {
+  trends ??= readFile(file('coca-tendencias.json'), 'utf8').then((text) => JSON.parse(text) as unknown)
+  return trends
+}
+
 const cached = new Map<string, Promise<Detections>>()
 
 /** Lo que dejó el último entrenamiento. Cambia solo al publicar una versión nueva. */

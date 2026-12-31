@@ -56,6 +56,7 @@ def unir(cultivos: list[dict], destruida: list[dict], limites: dict, ano: int) -
         if ahora == 0 and destruidos == 0:
             continue
         propiedades = {
+            "codigo": codigo,
             "municipio": nombre(r["properties"]["MPIO_CNMBR"]),
             "departamento": nombre(r["properties"]["DPTO_CNMBR"]),
             "hectareas": round(ahora, 1),

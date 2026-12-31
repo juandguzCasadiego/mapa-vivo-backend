@@ -26,8 +26,8 @@ def test_une_los_datos_con_el_mapa():
     assert coca.ultimo_ano(cultivos) == 2024
     rasgos, sin_mapa = coca.unir(cultivos, destruida, limites, 2024)
     assert [r["properties"] for r in rasgos] == [
-        {"municipio": "San Andrés de Tumaco", "departamento": "Valle del Cauca", "hectareas": 12.3, "antes": 10.0, "destruidos": 0},
-        {"municipio": "Tibú", "departamento": "Valle del Cauca", "hectareas": 0, "antes": 0, "destruidos": 4},
+        {"codigo": "05001", "municipio": "San Andrés de Tumaco", "departamento": "Valle del Cauca", "hectareas": 12.3, "antes": 10.0, "destruidos": 0},
+        {"codigo": "05003", "municipio": "Tibú", "departamento": "Valle del Cauca", "hectareas": 0, "antes": 0, "destruidos": 4},
     ]
     assert sin_mapa == ["99999"]
     # La isla que se vuelve un punto desaparece.
