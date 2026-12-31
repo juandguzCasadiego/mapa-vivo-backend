@@ -1,18 +1,18 @@
-name: Entrenar
+name: Train
 on:
-  # Tarda más de una hora, así que solo corre a mano.
+  # It takes over an hour, so it only runs by hand.
   workflow_dispatch:
     inputs:
       programa:
-        description: Qué detectar
+        description: What to run
         type: choice
         options: [colombia, ampliar, completar, repasar, mirar, coca, contexto, caserios]
         default: colombia
       zonas:
-        description: Cuántas zonas analizar, solo para caseríos. Vacío para todas
+        description: How many areas to analyze, only for caserios. Empty for all
         default: ''
       lugares:
-        description: Puntos que se quieren mirar, solo para mirar. Por ejemplo -74.68,-0.178
+        description: Points to look at, only for mirar. For example -74.68,-0.178
         default: ''
 permissions:
   contents: write
@@ -41,10 +41,10 @@ jobs:
       - run: pip install -r ml/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
       - run: python -m pytest -q ml/tests
       - run: python ml/$PROGRAMA
-      - name: Guardar los resultados
+      - name: Save the results
         run: |
           git config user.name "$(git log -1 --format=%an)"
           git config user.email "$(git log -1 --format=%ae)"
           git add data ml
-          git diff --cached --quiet || git commit -m "Actualiza los datos detectados (generado automáticamente)"
+          git diff --cached --quiet || git commit -m "Update the detected data (automatic)"
           git push
