@@ -1,10 +1,10 @@
 # Mapa Vivo: backend
 
-API que alimenta el mapa global. Reúne nubes, aviones e imágenes satelitales, y calcula la cuadrícula de hectáreas. No necesita claves ni base de datos.
+API behind the global map. It gathers clouds, aircraft and satellite images, and works out the grid of hectares. It needs no keys and no database.
 
-## Uso
+## Usage
 
-Requiere Node 22 o superior.
+Requires Node 22 or later.
 
 ```bash
 npm install
@@ -12,110 +12,117 @@ cp .env.example .env
 npm run dev
 ```
 
-Queda en `http://localhost:4000`.
+It runs at `http://localhost:4000`.
 
-## Rutas
+## Routes
 
-| Ruta | Respuesta |
+| Route | Answer |
 | --- | --- |
-| `GET /api/health` | Estado del servicio |
-| `GET /api/clouds` | Última imagen de cada satélite geoestacionario |
-| `GET /api/cells?lon&lat&size` | Celda que contiene el punto y su última pasada. `size` es 100 (1 ha), 50 (2.500 m², por defecto) o 10 (100 m²) |
-| `GET /api/grid?west&south&east&north&size` | Líneas de la cuadrícula en GeoJSON |
-| `GET /api/sentinel/:z/:x/:y` | Tesela WebP de Sentinel-2, zoom 11 a 15 |
-| `WS /api/aircraft` | El cliente envía `{lon, lat, radiusNm}` y recibe los aviones de esa zona |
+| `GET /api/health` | Service status |
+| `GET /api/clouds` | Latest image from each geostationary satellite |
+| `GET /api/cells?lon&lat&size` | Cell containing the point and its last pass. `size` is 100 (1 ha), 50 (2,500 m², default) or 10 (100 m²) |
+| `GET /api/grid?west&south&east&north&size` | Grid lines as GeoJSON |
+| `GET /api/sentinel/:z/:x/:y` | Sentinel-2 WebP tile, zoom 11 to 15 |
+| `GET /api/buildings`, `/api/groups`, `/api/settlements`, `/api/coca` | Detections and official data for Colombia, described below |
+| `WS /api/aircraft` | The client sends `{lon, lat, radiusNm}` and receives the aircraft in that area |
 
-## Qué tan en vivo es cada dato
+Data fields, file names and Python identifiers keep their original Spanish names, such as `hectareas` or `departamento`, because the daily process and the map depend on them.
 
-| Dato | Fuente | Frecuencia | Detalle |
+## How live each source is
+
+| Data | Source | Frequency | Detail |
 | --- | --- | --- | --- |
-| Aviones | adsb.fi | 10 segundos | Posición exacta |
-| Nubes de América, Asia oriental y Oceanía | NASA GIBS (GOES-East, GOES-West, Himawari) | 10 minutos, con 20 a 60 de retraso | 1 a 2 km |
-| Nubes de Europa, África y Oriente Medio | EUMETSAT (Meteosat) | 10 minutos | 1 a 2 km |
-| Nubes de Asia central e Índico | EUMETSAT (Meteosat, infrarrojo) | 15 minutos | 3 km |
-| Suelo | Sentinel-2 en AWS, con el catálogo Earth Search | Cada 3 a 5 días según el lugar | 10 m |
+| Aircraft | adsb.fi | 10 seconds | Exact position |
+| Clouds over the Americas, East Asia and Oceania | NASA GIBS (GOES-East, GOES-West, Himawari) | 10 minutes, 20 to 60 late | 1 to 2 km |
+| Clouds over Europe, Africa and the Middle East | EUMETSAT (Meteosat) | 10 minutes | 1 to 2 km |
+| Clouds over Central Asia and the Indian Ocean | EUMETSAT (Meteosat, infrared) | 15 minutes | 3 km |
+| Ground | Sentinel-2 on AWS, with the Earth Search catalog | Every 3 to 5 days depending on the place | 10 m |
 
-Ningún satélite público transmite video del suelo. Sentinel-2 es la imagen abierta más reciente a esta escala, y su píxel mide justo 100 m². Las teselas se interpolan y se realzan para que se vean mejor, pero no contienen más detalle que ese.
+No public satellite streams video of the ground. Sentinel-2 is the most recent open image at this scale, and its pixel is exactly 100 m². Tiles are interpolated and sharpened to look better, but they hold no more detail than that.
 
-## Límites
+## Limits
 
-- Las nubes llegan hasta los 68° de latitud. Más cerca de los polos la imagen geoestacionaria sale deformada.
-- La cuadrícula va de 80° S a 84° N, el alcance de UTM.
-- Se descartan escenas con más nubes que `MAX_CLOUD_COVER`. Entre las demás se elige, para cada tesela, la más nueva que esté despejada justo ahí.
-- En zonas muy nubladas ninguna pasada reciente está limpia y se muestra la menos tapada. Dos teselas vecinas pueden tener fechas distintas.
-- Se dibujan dos teselas a la vez, primero las más recientes, para no agotar servidores pequeños.
-- La primera carga de una zona tarda entre 3 y 12 segundos. Después sale de memoria.
-- adsb.fi es para uso personal no comercial y permite una consulta por segundo. Con muchas zonas activas, cada una se actualiza más lento. Si responde 429, la API espera entre 30 segundos y 5 minutos antes de volver a consultar y conserva el último lote.
+- Clouds reach 68° of latitude. Closer to the poles the geostationary image is distorted.
+- The grid goes from 80° S to 84° N, the reach of UTM.
+- Scenes with more clouds than `MAX_CLOUD_COVER` are dropped. Among the rest, each tile gets the newest one that is clear right there.
+- In very cloudy areas no recent pass is clean, and the least covered one is shown. Two neighboring tiles may have different dates.
+- Two tiles are drawn at a time, the most recent first, so small servers are not exhausted.
+- The first load of an area takes 3 to 12 seconds. After that it comes from memory.
+- adsb.fi is for personal, non-commercial use and allows one request per second. With many active areas, each one updates more slowly. If it answers 429, the API waits between 30 seconds and 5 minutes before asking again and keeps the last batch.
 
-## Publicar
+## Publishing
 
-`render.yaml` describe el servicio para [Render](https://render.com). En New > Blueprint se elige este repositorio y se confirma. El plan gratuito se apaga tras un rato sin visitas, así que la primera carga puede tardar cerca de un minuto. `CORS_ORIGINS` debe incluir la dirección del frontend.
+`render.yaml` describes the service for [Render](https://render.com). In New > Blueprint, choose this repository and confirm. The free plan sleeps after a while without visits, so the first load can take about a minute. `CORS_ORIGINS` must include the frontend address.
 
-## Caseríos detectados
+## Detected settlements
 
-`ml/` entrena cuatro modelos para buscar caseríos en zonas rurales: regresión logística, bosque aleatorio, árboles potenciados y una red convolucional. Usa imágenes Sentinel-2 del año en curso y aprende de los edificios de [Google Open Buildings](https://sites.research.google/open-buildings/) (CC BY 4.0). Una celda de 160 m cuenta como caserío desde 4 edificios.
+`ml/` trains four models to look for settlements in rural areas: logistic regression, random forest, boosted trees and a convolutional network. It uses Sentinel-2 images of the current year and learns from the buildings in [Google Open Buildings](https://sites.research.google/open-buildings/) (CC BY 4.0). A 160 m cell counts as a settlement from 4 buildings.
 
-- Cada zona se predice con modelos que nunca la vieron. `data/caserios-resumen.json` tiene la precisión y la cobertura de cada modelo y de cada zona.
-- Un foco exige el acuerdo de al menos 3 modelos. Los que no tienen edificios conocidos cerca son sospechas, y se quitan de las zonas con menos de 60 % de precisión.
-- Los edificios de referencia también vienen de un modelo y son de 2023, así que la medida es aproximada.
-- Los territorios de pueblos indígenas en aislamiento están excluidos en `ml/zonas.py`, y el programa se detiene si una zona los toca. No los quites.
+- Each area is predicted with models that never saw it. `data/caserios-resumen.json` has the precision and recall of each model and each area.
+- A spot needs at least 3 models to agree. Those without known buildings nearby are suspicions, and they are removed from areas with less than 60% precision.
+- The reference buildings also come from a model and are from 2023, so the measure is approximate.
+- The territories of isolated Indigenous peoples are excluded in `ml/zonas.py`, and the program stops if an area touches them. Do not remove them.
 
-Los resultados salen en `GET /api/settlements`.
+Results are served at `GET /api/settlements`.
 
-### Edificios solos en cada departamento
+### Isolated buildings in each department
 
-`ml/colombia.py` marca edificios sin ningún otro a menos de 100 m en los 32 departamentos y Bogotá:
+`ml/colombia.py` marks buildings with no other within 100 m in the 32 departments and Bogotá:
 
-1. **Buscar.** Une los edificios de Google Open Buildings (2023) con los que solo tiene [Microsoft](https://github.com/microsoft/GlobalMLBuildingFootprints), separa los que están solos y guarda todos. Hasta 600 por departamento forman la muestra que se ve de lejos.
-2. **Entrenar.** Cuatro modelos aprenden a distinguir esos edificios de terrenos vacíos en imágenes Sentinel-2 del año, y se miden en zonas que nunca vieron.
-3. **Revisar cada día.** `Revisión diaria` tiene cuatro horarios, desde las 5:23 a. m. de Bogotá, porque GitHub a veces se salta alguno. Solo trabaja el primero que corra. Lee solo las pasadas nuevas, actualiza la señal de los edificios que se ven sin nubes y guarda los datos en `developer` y después en `main`. Si `developer` tiene código sin publicar, a `main` pasan solo los datos.
+1. **Find.** It joins the buildings from Google Open Buildings (2023) with those found only in [Microsoft](https://github.com/microsoft/GlobalMLBuildingFootprints), separates the isolated ones and keeps them all. Up to 600 per department form the sample shown from far away.
+2. **Train.** Four models learn to tell those buildings from empty land in Sentinel-2 images of the year, and are measured in areas they never saw.
+3. **Check every day.** `Daily check` has four schedules, from 5:23 a.m. in Bogotá, because GitHub sometimes skips one. Only the first to run does the work. It reads only the new passes, updates the signal of the buildings seen without clouds and saves the data to `developer` and then to `main`. If `developer` has unpublished code, only the data goes to `main`.
 
-El satélite pasa por cada lugar cada 2 a 5 días, así que cada mañana cambia una parte del país. La señal indica qué tan raro sería ver lo mismo en un terreno vacío:
+The satellite passes over each place every 2 to 5 days, so part of the country changes each morning. The signal says how unusual it would be to see the same on empty land:
 
-- **alta**: solo pasa en 2 de cada 100.
-- **media**: hasta en 15 de cada 100.
-- **baja**: no se distingue. El edificio puede seguir ahí, tapado por árboles o demasiado pequeño.
+- **alta** (high): it only happens in 2 of every 100.
+- **media** (medium): in up to 15 of every 100.
+- **baja** (low): not visible. The building may still be there, under trees or too small.
 
-Lo que solo tiene Microsoft se muestra con señal alta o media: en una muestra revisada a ojo, casi ninguno de señal baja era un techo. Los demás siguen en `data/colombia.csv` y aparecen si una imagen nueva los confirma.
+Buildings found only in Microsoft are shown with a high or medium signal: in a sample checked by eye, almost none with a low signal was a roof. The rest stay in `data/colombia.csv` and appear if a new image confirms them.
 
-El proceso no descubre edificios que no estén en las fuentes: en Sentinel-2 una casa ocupa uno o dos píxeles. En la Amazonia se omiten las construcciones con menos de 5 vecinas en 10 km, porque pueden ser de pueblos en aislamiento.
+The process does not discover buildings missing from the sources: in Sentinel-2 a house takes one or two pixels. In the Amazon, buildings with fewer than 5 neighbors within 10 km are left out, because they may belong to isolated peoples.
 
-Los límites departamentales vienen de OpenStreetMap por geoBoundaries (ODbL) y la cobertura de árboles de ESA WorldCover 2021 (CC BY 4.0). `GET /api/buildings` entrega la muestra y los totales. `GET /api/buildings/:x/:y` entrega todos los edificios de un cuadro de medio grado, donde `x` e `y` son la longitud y la latitud divididas por 0,5 y redondeadas hacia abajo.
+Department boundaries come from OpenStreetMap through geoBoundaries (ODbL) and tree cover from ESA WorldCover 2021 (CC BY 4.0). `GET /api/buildings` serves the sample and the totals. `GET /api/buildings/:x/:y` serves every building of a half-degree square, where `x` and `y` are the longitude and latitude divided by 0.5 and rounded down.
 
-Para repetir el entrenamiento: Actions > Entrenar > Run workflow.
+To repeat the training: Actions > Train > Run workflow.
 
-### Grupos pequeños
+### Small groups
 
-`python ml/colombia.py ampliar` también busca conjuntos de 2 a 20 edificios cercanos entre sí, sin ningún otro a menos de 100 m. Salen de los datos de Google y Microsoft, sin comprobarlos en el satélite, y siguen las mismas exclusiones que los edificios solos. `GET /api/groups` entrega el total y las zonas, y `GET /api/groups/:x/:y` los grupos de una zona como `[lon, lat, departamento, edificios, m²]`.
+`python ml/colombia.py ampliar` also looks for sets of 2 to 20 buildings close to each other, with no other within 100 m. They come from Google and Microsoft data, without a satellite check, and follow the same exclusions as isolated buildings. `GET /api/groups` serves the total and the areas, and `GET /api/groups/:x/:y` the groups of an area as `[lon, lat, department, buildings, m²]`.
 
-Lo que falta en las dos fuentes y alguien reconoce en una foto se anota en `ml/insumos/vistos.csv`. Los grupos anotados ahí llevan la fecha de la foto en vez del área. Para saber por qué un lugar no sale: Actions > Entrenar > `mirar`, con sus coordenadas en `lugares`.
+What both sources lack and someone recognizes in a photo is written down in `ml/insumos/vistos.csv`. Those groups carry the date of the photo instead of the area. To find out why a place does not show: Actions > Train > `mirar`, with its coordinates in `lugares`.
 
-Los límites departamentales recortan la costa. `ml/candidatos.py` completa el litoral y las islas, incluidos los cayos de San Andrés, Gorgona y Malpelo.
+Department boundaries cut the coast. `ml/candidatos.py` completes the shoreline and the islands, including the cays of San Andrés, Gorgona and Malpelo.
 
-### Coca por municipio
+### Coca by municipality
 
-`python ml/coca.py` (en Actions: Entrenar > `coca`) junta dos fuentes abiertas de datos.gov.co: las hectáreas de coca que mide el SIMCI para el Ministerio de Justicia y la infraestructura de producción destruida que reporta el Ministerio de Defensa. `GET /api/coca` las entrega por municipio.
+`python ml/coca.py` joins two open sources from datos.gov.co: the hectares of coca measured by SIMCI for the Ministry of Justice and the destroyed production infrastructure reported by the Ministry of Defense. `GET /api/coca` serves them by municipality.
 
-`python ml/tendencias.py` corre después: junta la serie desde 2001 con la erradicación, la infraestructura destruida, los vecinos y la geografía de cada municipio, y prueba tres modelos con años que no han visto. Entre 2022 y 2024 ninguno le ganó a suponer que el año siguiente será igual (14 % de error contra 19 % del mejor), así que el mapa usa esa regla con el rango de sus errores reales. Los factores acompañan los cambios, no prueban causas.
+`python ml/tendencias.py` (in Actions: Train > `coca`) runs both. It joins the series since 2001 with eradication, destroyed infrastructure, neighbors and the geography of each municipality, and tests three models on years they have not seen. Between 2022 and 2024 none beat assuming that the following year will be the same (14% error against 19% for the best one), so the map uses that rule with the range of its real errors.
 
-`python ml/contexto.py` (en Actions: Entrenar > `contexto`) reúne por municipio la pobreza extrema, la distancia a la red vial nacional, los cultivos legales, la educación media y los homicidios. `python ml/causas.py` los compara con la coca:
+`python ml/contexto.py` (in Actions: Train > `contexto`) gathers extreme poverty, distance to the national road network, legal crops, upper secondary enrollment and homicides by municipality. `python ml/causas.py` compares them with coca:
 
-- **No mejoran la proyección.** Con ellos el mejor modelo se equivoca en 19,4 % de las hectáreas y sin ellos en 18,8 %. Suponer que todo sigue igual se equivoca en 14,2 %.
-- **Sí distinguen a los municipios con coca.** El modelo tiene un AUC de 0,91 en departamentos que no ha visto. Lo que más pesa es la distancia a una vía nacional, el tamaño del municipio y los homicidios.
+- **They do not improve the forecast.** With them the best model misplaces 19.4% of the hectares, and without them 18.8%. Assuming that nothing changes misplaces 14.2%.
+- **They do set municipalities with coca apart.** The model reaches an AUC of 0.91 in departments it has not seen. The heaviest factors are the distance to a national road, the size of the municipality and homicides.
 
-Son asociaciones, no causas. El análisis completo, con sus límites, está en [`cuadernos/coca_por_municipio.ipynb`](cuadernos/coca_por_municipio.ipynb) y las imágenes en `docs/coca`. El cuaderno se arma con `python ml/armar_cuaderno.py`, después de instalar `ml/requirements-cuaderno.txt`.
+`causas.py` also writes `data/coca-asociaciones.json`, with six factors of each municipality next to the typical values with and without coca. The map shows them on the municipality card. Run it again after updating the coca or the context.
 
-El dato describe el municipio entero. No se cruza con los techos: tener una casa en un municipio con coca no dice nada de quien vive ahí.
+These are associations, not causes. The full analysis, with its limits, is in [`notebooks/coca_by_municipality.ipynb`](notebooks/coca_by_municipality.ipynb) and the images in `docs/coca`. The notebook is built with `python ml/build_notebook.py`, after installing `ml/requirements-notebook.txt`.
 
-## Organización
+The data describes the whole municipality. It is not crossed with the roofs: having a house in a municipality with coca says nothing about the people who live there.
+
+## Structure
 
 ```
-src/geo        UTM, celdas y cuadrícula
-src/sentinel   búsqueda de escenas, lectura de imágenes y teselas
-src/clouds     capas de nubes
-src/aircraft   consulta de aviones y reparto por WebSocket
+src/geo        UTM, cells and grid
+src/sentinel   scene search, image reading and tiles
+src/clouds     cloud layers
+src/aircraft   aircraft requests and WebSocket sharing
+ml             data, models and analysis in Python
+notebooks      analysis of coca by municipality
 ```
 
-## Ramas
+## Branches
 
-`main` tiene lo publicado y `developer` lo que está en curso. Cada función sale de `developer` en una rama `feature/nombre` y vuelve con un merge.
+`main` holds what is published and `developer` what is in progress. Each feature leaves `developer` on a `feature/name` branch and comes back with a merge.
