@@ -35,22 +35,22 @@
       "solos": 32244,
       "marcados": 56897,
       "en_selva": 21554,
-      "senal_alta": 27529,
-      "revisados_30_dias": 5350
+      "senal_alta": 26694,
+      "revisados_30_dias": 13455
     },
     "Arauca": {
       "solos": 3901,
       "marcados": 8333,
       "en_selva": 1511,
-      "senal_alta": 3864,
+      "senal_alta": 3860,
       "revisados_30_dias": 6413
     },
     "Atlántico": {
       "solos": 1760,
       "marcados": 2411,
       "en_selva": 634,
-      "senal_alta": 773,
-      "revisados_30_dias": 2163
+      "senal_alta": 707,
+      "revisados_30_dias": 2309
     },
     "Bogotá": {
       "solos": 678,
@@ -63,8 +63,8 @@
       "solos": 10917,
       "marcados": 18384,
       "en_selva": 6011,
-      "senal_alta": 7429,
-      "revisados_30_dias": 11168
+      "senal_alta": 7249,
+      "revisados_30_dias": 11510
     },
     "Boyacá": {
       "solos": 30944,
@@ -77,8 +77,8 @@
       "solos": 6136,
       "marcados": 9070,
       "en_selva": 4125,
-      "senal_alta": 4859,
-      "revisados_30_dias": 2704
+      "senal_alta": 4850,
+      "revisados_30_dias": 2895
     },
     "Caquetá": {
       "solos": 9198,
@@ -112,8 +112,8 @@
       "solos": 1402,
       "marcados": 10092,
       "en_selva": 7302,
-      "senal_alta": 2768,
-      "revisados_30_dias": 3466
+      "senal_alta": 2619,
+      "revisados_30_dias": 4270
     },
     "Cundinamarca": {
       "solos": 23686,
@@ -126,8 +126,8 @@
       "solos": 9088,
       "marcados": 17145,
       "en_selva": 4023,
-      "senal_alta": 5297,
-      "revisados_30_dias": 3431
+      "senal_alta": 5263,
+      "revisados_30_dias": 5510
     },
     "Guainía": {
       "solos": 326,
@@ -161,8 +161,8 @@
       "solos": 8455,
       "marcados": 14351,
       "en_selva": 4578,
-      "senal_alta": 5399,
-      "revisados_30_dias": 13617
+      "senal_alta": 5369,
+      "revisados_30_dias": 13631
     },
     "Meta": {
       "solos": 11143,
@@ -203,8 +203,8 @@
       "solos": 2166,
       "marcados": 3635,
       "en_selva": 2258,
-      "senal_alta": 2207,
-      "revisados_30_dias": 376
+      "senal_alta": 2175,
+      "revisados_30_dias": 868
     },
     "San Andrés y Providencia": {
       "solos": 20,
@@ -224,8 +224,8 @@
       "solos": 3694,
       "marcados": 6125,
       "en_selva": 695,
-      "senal_alta": 2087,
-      "revisados_30_dias": 2967
+      "senal_alta": 1995,
+      "revisados_30_dias": 3728
     },
     "Tolima": {
       "solos": 10682,
@@ -239,7 +239,7 @@
       "marcados": 13664,
       "en_selva": 6170,
       "senal_alta": 6398,
-      "revisados_30_dias": 261
+      "revisados_30_dias": 264
     },
     "Vaupés": {
       "solos": 316,
@@ -252,21 +252,21 @@
       "solos": 2053,
       "marcados": 2603,
       "en_selva": 362,
-      "senal_alta": 751,
+      "senal_alta": 744,
       "revisados_30_dias": 1785
     }
   },
   "marcados": 526187,
   "senal": {
-    "alta": 229351,
-    "media": 147017,
-    "baja": 128695,
-    "sin revisar": 21124
+    "alta": 227913,
+    "media": 148004,
+    "baja": 130038,
+    "sin revisar": 20232
   },
-  "actualizado": "2026-12-31T16:30:56Z",
+  "actualizado": "2027-01-01T18:21:15Z",
   "ultima_revision": {
-    "dia": "2026-12-31",
-    "pasadas": 0,
-    "edificios": 0
+    "dia": "2027-01-01",
+    "pasadas": 160,
+    "edificios": 26005
   }
 }
